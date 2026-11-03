@@ -10,9 +10,9 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id$
+ *   $Id: led-host-sim.ch 6686 2026-10-29 23:59:57Z wini $
  *
- *   COPYRIGHT:  Real Time Logic LLC, 2021
+ *   COPYRIGHT:  Real Time Logic LLC, 2021 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
@@ -133,7 +133,7 @@ static int leds[sizeof(ledInfo)/sizeof(ledInfo[1])];
 int
 getLedState(int ledId)
 {
-   baAssert(ledId >= 1 && ledId <= sizeof(ledInfo)/sizeof(ledInfo[1]));
+   baAssert(ledId >= 1 && ledId <= (int)(sizeof(ledInfo)/sizeof(ledInfo[0])));
    return leds[ledId-1];
 } 
 
@@ -151,7 +151,7 @@ getLedState(int ledId)
 int
 setLed(int ledId, int on)
 {
-   if(ledId >= 1 && ledId <= sizeof(ledInfo)/sizeof(ledInfo[1]))
+   if(ledId >= 1 && ledId <= (int)(sizeof(ledInfo)/sizeof(ledInfo[0])))
    {
       printf("Set LED %d %s\n", ledId, on ? "on" : "off");
       leds[ledId-1] = on;
@@ -273,6 +273,7 @@ die(const char* fmt, ...)
 static void
 getMacAddr(char macaddr[6], const char* ifname)
 {
+   (void)ifname;
 #if defined(HAVE_SIOCGIFHWADDR)
    char buf[8192] = {0};
    struct ifconf ifc = {0};
@@ -435,12 +436,12 @@ int getTemp(void)
 const char* getDevName(void)
 {
    static char devInfo[100];
-   char* ptr;
    strcpy(devInfo,"Simulated Device: ");
-#ifndef NO_MAIN
-   ptr = devInfo + strlen(devInfo);
-   gethostname(ptr, 100 - (ptr - devInfo));
-#endif
+   {
+      char* ptr = devInfo + strlen(devInfo);
+      gethostname(ptr, (int)(sizeof(devInfo) - (size_t)(ptr - devInfo)));
+      devInfo[sizeof(devInfo)-1] = 0;
+   }
    return devInfo;
 }
 

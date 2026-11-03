@@ -10,9 +10,9 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: selibplat.h 4769 2021-06-11 17:29:36Z gianluca $
+ *   $Id: selibplat.h 6682 2026-10-29 21:14:37Z gianluca $
  *
- *   COPYRIGHT:  Real Time Logic LLC, 2016
+ *   COPYRIGHT:  Real Time Logic LLC, 2016 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
@@ -38,14 +38,6 @@
 
 #define SharkSSLMDK
 #include "rl_net.h"
-
-#if !defined(B_BIG_ENDIAN) && !defined(B_LITTLE_ENDIAN)
-#ifdef __ARM_BIG_ENDIAN
-#define B_BIG_ENDIAN
-#else
-#define B_LITTLE_ENDIAN
-#endif
-#endif
 
 #ifndef baAssert
 #ifndef NDEBUG

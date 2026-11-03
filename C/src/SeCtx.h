@@ -9,9 +9,9 @@
  ****************************************************************************
  *            HEADER
  *
- *   $Id: SeCtx.h 4914 2021-12-01 18:24:30Z wini $
+ *   $Id: SeCtx.h 6657 2026-10-28 18:19:39Z wini $
  *
- *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2017
+ *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
@@ -120,7 +120,9 @@ void SeCtx_restore(SeCtx* o);
 
 /** Function you must implement. This function is called if the buffer
     provided in SeCtx_constructor is too small.
-*/
+    @param o Context whose stack buffer could not be allocated or is too small; NULL for a dynamic stack request exceeding 40 KiB.
+    @param size Required stack-save size in bytes.
+ */
 void SeCtx_panic(SeCtx* o, U32 size);
 
 /** @} */ /* end group SeCtx */

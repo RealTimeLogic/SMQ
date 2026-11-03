@@ -19,7 +19,6 @@ export LNKOFT := -o$(SPACE)
 export LIBPFX := lib
 export LIBEXT := .a
 CFLAGS+=$(XCFLAGS)
-CFLAGS+=-DB_LITTLE_ENDIAN
 CFLAGS+=-Wall -c
 ifeq (debug,$(build))
 CFLAGS += -g
@@ -55,7 +54,7 @@ SOURCE = selib.c SMQClient.c
 
 .PHONY : examples clean
 
-CXX_AVAILABLE := $(shell command -v g++x)
+CXX_AVAILABLE := $(shell command -v $(firstword $(CXX)))
 
 # Conditional compilation based on g++ availability
 ifeq ($(CXX_AVAILABLE),)

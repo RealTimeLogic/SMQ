@@ -10,9 +10,9 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: selib.h 4914 2021-12-01 18:24:30Z wini $
+ *   $Id: selib.h 6686 2026-10-29 23:59:57Z wini $
  *
- *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2018
+ *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
@@ -48,6 +48,9 @@
 #ifndef SE_SHA1
 #define SE_SHA1 1
 #endif
+#ifndef SE_SHA256
+#define SE_SHA256 1
+#endif
 
 
 /** @addtogroup selib
@@ -57,7 +60,6 @@
 #ifndef INTEGRAL_TYPES
 #define INTEGRAL_TYPES
 #ifndef XTYPES
-#ifndef NO_C99
 #include <stdint.h>
 typedef uint8_t            U8;
 #ifndef __MBED__
@@ -69,16 +71,6 @@ typedef uint32_t           U32;
 typedef int32_t            S32;
 typedef uint64_t           U64;
 typedef int64_t            S64;
-#else
-typedef unsigned char      U8;
-typedef signed   char      S8;
-typedef unsigned short     U16;
-typedef signed   short     S16;
-typedef unsigned long      U32;
-typedef signed   long      S32;
-typedef unsigned long long U64;
-typedef signed   long long S64;
-#endif
 #endif
 #endif
 
@@ -139,15 +131,26 @@ typedef signed   long long S64;
     NO_BSD_SOCK and define the SOCKET object. See the header file
     selib.h for details.
 */
+#ifndef SOCKET
 #define SOCKET int
+#endif
 #endif
 
 #ifndef SE_CTX
 #define SeCtx void
 #endif
 
+#ifndef NO_BSD_SOCK
+#ifndef INVALID_SOCKET
+#define INVALID_SOCKET ((SOCKET)-1)
+#endif
+#endif
 #ifndef SOCKET_constructor
-#define SOCKET_constructor(o, ctx) (void)ctx,memset(o,0,sizeof(SOCKET))
+#ifdef NO_BSD_SOCK
+#define SOCKET_constructor(o, ctx) ((void)(ctx), memset((o), 0, sizeof(SOCKET)))
+#else
+#define SOCKET_constructor(o, ctx) ((void)(ctx), (*(o) = INVALID_SOCKET))
+#endif
 #endif
 
 
@@ -162,7 +165,10 @@ extern "C" {
    \li \c -1 Cannot create socket: Fatal
    \li \c -2 Cannot resolve 'address'
    \li \c -3 Cannot connect
-*/
+    @param sock Required socket storage to initialize.
+    @param address Required NUL-terminated host name or address.
+    @param port Remote TCP port number.
+ */
 int se_connect(SOCKET* sock, const char* address, U16 port);
 
 /** Initializes a SOCKET object bound to a local port, ready to accept
@@ -172,6 +178,8 @@ int se_connect(SOCKET* sock, const char* address, U16 port);
    \li \c -1 Cannot create socket: Fatal
    \li \c -2 Cannot listen: Fatal
    \li \c -3 Cannot bind: socket in use
+    @param sock Required socket storage to initialize.
+    @param port Local TCP port number.
  */
 int se_bind(SOCKET* sock, U16 port);
 
@@ -183,26 +191,37 @@ int se_bind(SOCKET* sock, U16 port);
    \li \c 1 Success
    \li \c 0 timeout
    \li \c -1 error
-*/
+    @param listenSock Required listening-socket argument, initialized by se_bind().
+    @param timeout Wait time in milliseconds, or INFINITE_TMO.
+    @param outSock Required output-socket argument for the accepted connection; use the selected port's SOCKET representation.
+ */
 int se_accept(SOCKET** listenSock, U32 timeout, SOCKET** outSock);
 
 /** Close a connected socket connection.
+    @param sock Required socket to close and invalidate.
  */
 void se_close(SOCKET* sock);
 
-/** Returns TRUE if socket is valid (connected).
+/** Check the socket representation using the selected port.
+    @param sock Required socket argument to inspect.
+    @return Nonzero when the port considers the socket valid, zero otherwise.
+    This is not a peer-liveness probe; I/O can still report a closed connection.
  */
 int se_sockValid(SOCKET* sock);
 
 /** Sends data to the connected peer.
+    @param sock Required connected socket.
+    @param buf Readable payload retained through the call.
+    @param len Payload length in bytes.
+    @return Number of bytes sent, or a negative transport error. Check the selected port for partial-send behavior.
  */
 S32 se_send(SOCKET* sock, const void* buf, U32 len);
 
 /** Waits for data sent by peer.
 
     \param sock the SOCKET object.
-    \param buf is the data to send.
-    \param len is the 'buf' length.
+    \param buf Required writable buffer for received data.
+    \param len Capacity of buf in bytes.
     \param timeout in milliseconds. The timeout can be set to #INFINITE_TMO.
     \returns the length of the data read, zero on timeout, or a
     negative value on error.
@@ -245,7 +264,9 @@ void _xprintf(const char* fmt, ...);
 #endif
 #endif
 
-/** Main entry for all example programs */
+/** Main entry for all example programs
+    @param ctx Context supplied by the example entry wrapper; bare-metal examples use it for sequential/event-driven switching.
+ */
 void mainTask(SeCtx* ctx);
 
 #ifdef __cplusplus
@@ -257,6 +278,7 @@ void mainTask(SeCtx* ctx);
 typedef struct {void* x; } SharkSsl;
 #define SharkSsl_constructor(sharkSsl, type, cache, inSize,outSize)
 #define SharkSsl_setCAList(sharkSsl, sharkSslCAList)
+#define SharkSsl_setCAListEx(sharkSsl, sharkSslCAList, caListLen) 1
 #define sharkssl_entropy(entropy)
 #define SharkSsl_createCon(sharkSsl) ((void*)~0)
 #define SharkSsl_terminateCon(sharkSsl, scon)
@@ -264,6 +286,29 @@ typedef struct {void* x; } SharkSsl;
 #define SharkSsl_addCertificate(sharkSsl, cert)
 
 #define SharkSslCon void
+
+#if SE_SHA256
+/* Standalone compatibility implementation; set SE_SHA256=0 when unused. */
+#define SHARKSSL_SHA256_HASH_LEN 32
+typedef struct SharkSslSha256Ctx
+{
+   U32 total[2];
+   U32 state[8];
+   U8 buffer[64];
+} SharkSslSha256Ctx;
+#ifdef __cplusplus
+extern "C" {
+#endif
+int seSha256Ctx_constructor(SharkSslSha256Ctx* ctx);
+int seSha256Ctx_append(SharkSslSha256Ctx* ctx, const U8* data, U32 len);
+int seSha256Ctx_finish(SharkSslSha256Ctx* ctx, U8 digest[SHARKSSL_SHA256_HASH_LEN]);
+#define SharkSslSha256Ctx_constructor seSha256Ctx_constructor
+#define SharkSslSha256Ctx_append seSha256Ctx_append
+#define SharkSslSha256Ctx_finish seSha256Ctx_finish
+#ifdef __cplusplus
+}
+#endif
+#endif
 
 #if SE_SHA1
 #define SHARKSSL_SHA1_HASH_LEN      20

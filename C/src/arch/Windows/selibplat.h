@@ -10,9 +10,9 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: selibplat.h 4769 2021-06-11 17:29:36Z gianluca $
+ *   $Id: selibplat.h 6067 2026-09-20 20:54:37Z gianluca $
  *
- *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2017
+ *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
@@ -48,27 +48,29 @@
 #include <string.h>
 #include <windows.h>
 #include <winsock2.h>
+#include <ws2tcpip.h>
 
-#define WINFD_SET(sock,fd) FD_SET((u_int)sock, fd)
+#define SOCKET UINT_PTR
+#define SOCKET_constructor(o, ctx) ((void)(ctx), (*(o) = INVALID_SOCKET))
+#define WINFD_SET(sock,fd) FD_SET((sock), (fd))
 
 #ifdef SELIB_C
 
-#include <ws2tcpip.h>
-
 #ifndef NO_getaddrinfo
 #define X_se_connect
-int se_connect(int* sock, const char* address, U16 port)
+int se_connect(SOCKET* sock, const char* address, U16 port)
 {
    int retVal=-3;
    struct addrinfo* ptr;
    struct addrinfo* result = 0;
+   *sock=INVALID_SOCKET;
    if(getaddrinfo(address, 0, 0, &result))
       return -2;
    for(ptr=result ; ptr ; ptr=ptr->ai_next)
    {
-      int sockfd;
+      SOCKET sockfd;
       sockfd=socket(ptr->ai_family, ptr->ai_socktype, ptr->ai_protocol);
-      if(sockfd < 0)
+      if(sockfd == INVALID_SOCKET)
       {
          retVal=-1;
       }
@@ -82,7 +84,7 @@ int se_connect(int* sock, const char* address, U16 port)
          else
             goto L_close;
          ioctlsocket(sockfd, FIONBIO, &nonBlock);
-         if(connect(sockfd, ptr->ai_addr, ptr->ai_addrlen) < 0)
+         if(connect(sockfd, ptr->ai_addr, (int)ptr->ai_addrlen) == SOCKET_ERROR)
          {
             if(WSAGetLastError() == WSAEWOULDBLOCK)
             {
@@ -92,7 +94,7 @@ int se_connect(int* sock, const char* address, U16 port)
                WINFD_SET(sockfd, &fds);
                tv.tv_sec = 3;
                tv.tv_usec = 0;
-               if(select(sockfd + 1, 0, &fds, 0, &tv)==1)
+               if(select(0, 0, &fds, 0, &tv)==1)
                {
                   struct sockaddr_in6 in6;
                   int size=sizeof(struct sockaddr_in6);

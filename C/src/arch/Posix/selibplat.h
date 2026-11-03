@@ -10,9 +10,9 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: selibplat.h 4769 2021-06-11 17:29:36Z gianluca $
+ *   $Id: selibplat.h 5853 2026-08-17 09:48:31Z gianluca $
  *
- *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2019
+ *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
@@ -64,6 +64,7 @@ int se_connect(int* sock, const char* address, U16 port)
    int retVal=-3;
    struct addrinfo* ptr;
    struct addrinfo* result = 0;
+   *sock = -1;
    if(getaddrinfo(address, 0, 0, &result))
       return -2;
    for(ptr=result ; ptr ; ptr=ptr->ai_next)

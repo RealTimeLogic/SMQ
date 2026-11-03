@@ -10,9 +10,9 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: selibplat.h 4769 2021-06-11 17:29:36Z gianluca $
+ *   $Id: selibplat.h 6682 2026-10-29 21:14:37Z gianluca $
  *
- *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2016
+ *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
@@ -50,8 +50,8 @@ typedef struct
 
 #if __MBED__
 #include <stdio.h>
-#ifndef B_LITTLE_ENDIAN
-#define B_LITTLE_ENDIAN
+#if BA_BYTE_ORDER != BA_BYTE_ORDER_LITTLE_ENDIAN
+#error BA_BYTE_ORDER disagrees with the mbed target
 #endif
 #define XTYPES
 #define xprintf(x) printf x

@@ -10,9 +10,9 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: LED-SMQ.c 5029 2022-01-16 21:32:09Z wini $
+ *   $Id: LED-SMQ.c 6686 2026-10-29 23:59:57Z wini $
  *
- *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2022
+ *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
@@ -179,7 +179,7 @@ https://realtimelogic.com/ba/doc/en/C/shark/certmngmtIoT.html
 /* Include the simulated LED environment/functions */
 #include "led-host-sim.ch"
 
-static const char* simpleMqUrl=0; /* Defaults to value in macro SMQ_DOMAIN */
+static const char* simpleMqUrl=SMQ_URL; /* Default broker; host arguments can override it. */
 
 /* Enable simulated temperature */
 #ifndef ENABLE_TEMP
@@ -244,7 +244,6 @@ static void  printUsage(void)
 
 
 
-#ifndef NO_MAIN
 int main(int argc, char* argv[])
 {
    int i;
@@ -260,7 +259,7 @@ int main(int argc, char* argv[])
 #else
           "SMQ LED Demo.\n"
 #endif
-          "Copyright (c) 2018 Real Time Logic.\n",
+          "Copyright (c) 2026 Real Time Logic.\n",
           argv[0]);
 
    for(i=1 ; i < argc ; i++)
@@ -296,8 +295,6 @@ int main(int argc, char* argv[])
    getchar();
    return 0;
 }
-#endif
-
 
 /* This example can optionally connect via a SOCKS5 or HTTP proxy.
    See proxy.ch
@@ -428,7 +425,7 @@ sendDevInfo(SharkMQ* smq, const char* ipaddr, U32 tid, U32 subtid)
 }
 
 /*
-  Calculate SHA1(password + salt) and return value in out param sha1Digest
+  Calculate SHA2(password + salt) and return value in out param sha2Digest
 
   The online broker does not use authentication. This function simply
   shows how one can create seeded hash based authentication. You can
@@ -441,14 +438,14 @@ sendDevInfo(SharkMQ* smq, const char* ipaddr, U32 tid, U32 subtid)
   Nonce: Details: https://en.wikipedia.org/wiki/Cryptographic_nonce
 
 */
-void calculateSaltedPassword(U32 nonce, U8 sha1Digest[20])
+void calculateSaltedPassword(U32 nonce, U8 sha2Digest[SHARKSSL_SHA256_HASH_LEN])
 {
    /* The device secret */
-   const char* password="qwerty";
+   const char password[]="qwerty";
 
-   SharkSslSha1Ctx ctx;
+   SharkSslSha256Ctx ctx;
    U8 nonceData[4];
-   SharkSslSha1Ctx_constructor(&ctx);
+   SharkSslSha256Ctx_constructor(&ctx);
    /* Add salt (aka nonce) value provided by server and generate the salted
     * password hash.
     */
@@ -456,9 +453,9 @@ void calculateSaltedPassword(U32 nonce, U8 sha1Digest[20])
    nonceData[1] = (U8)(nonce >> 8);
    nonceData[2] = (U8)(nonce >> 16);
    nonceData[3] = (U8)(nonce >> 24);
-   SharkSslSha1Ctx_append(&ctx, (U8*)password, strlen(password));
-   SharkSslSha1Ctx_append(&ctx, nonceData, 4);
-   SharkSslSha1Ctx_finish(&ctx, sha1Digest);
+   SharkSslSha256Ctx_append(&ctx, (const U8*)password, (U32)(sizeof(password)-1));
+   SharkSslSha256Ctx_append(&ctx, nonceData, 4);
+   SharkSslSha256Ctx_finish(&ctx, sha2Digest);
 }
 
 
@@ -482,12 +479,13 @@ m2mled(SharkMQ* smq, SharkSslCon* scon,
 #endif
    char ipaddr[16];
    U32 nonce; /* Sent by server and received when SharkMQ_init() returns */
-   U8 sha1Digest[20]; /* See comment in function calculateSaltedPassword() */
+   /* See comment in function calculateSaltedPassword() */
+   U8 sha2Digest[SHARKSSL_SHA256_HASH_LEN];
 
 /* We make it possible to override the URL at the command prompt when
  * in simulation mode.
  */
-#if HOST_PLATFORM && !defined(NO_MAIN)
+#if HOST_PLATFORM
    const char* str=simpleMqUrl;
 #else
    const char* str=SMQ_URL;
@@ -557,20 +555,47 @@ m2mled(SharkMQ* smq, SharkSslCon* scon,
 #endif
 
    /* Broker does not authenticate. See comment in calculateSaltedPassword. */
-   calculateSaltedPassword(nonce, sha1Digest); /* Store pwd in sha1Digest */
+   calculateSaltedPassword(nonce, sha2Digest); /* Store pwd in sha2Digest */
 
    /* Fetch the IP address sent by the broker. We use this for the
     * text shown in the left pane tab in the browser's user interface.
     */
    strncpy(ipaddr, (char*)smq->buf, 16);
    ipaddr[15]=0;
-   if(SharkMQ_connect(smq,
-                      smqUniqueId, smqUniqueIdLen,
-                      (char*)sha1Digest, sizeof(sha1Digest), /* credentials */
-                      getDevName(), strlen(getDevName()),1420))
    {
-      xprintf(("Connect failed, status: %d\n", smq->status));
-      return smq->status == SMQE_BUF_OVERFLOW || smq->status > 0;
+      int status;
+      const char* devName = getDevName();
+      size_t devNameLen = strlen(devName);
+#ifdef SMQ_SEC
+      int attempt;
+#endif
+      if(devNameLen > 65535)
+      {
+         smq->status = SMQE_BUF_OVERFLOW;
+         return 1;
+      }
+#ifdef SMQ_SEC
+      /* A timeout is pending, not acceptance. Retry the wait at most twice;
+       * SharkMQ_connect does not resend CONNECT while CONNACK is pending.
+       */
+      for(attempt = 0; attempt < 3; attempt++)
+      {
+         status = SharkMQ_connect(smq,
+                      smqUniqueId, smqUniqueIdLen,
+                      (char*)sha2Digest, sizeof(sha2Digest), /* credentials */
+                      devName, (int)devNameLen,1420);
+         if(status != SMQ_TIMEOUT) break;
+      }
+#else
+      status = SharkMQ_connect(smq, smqUniqueId, smqUniqueIdLen,
+                   (char*)sha2Digest, sizeof(sha2Digest),
+                   devName, (int)devNameLen, 1420);
+#endif
+      if(status)
+      {
+         xprintf(("Connect failed, status: %d\n", status));
+         return status == SMQE_BUF_OVERFLOW || status > 0;
+      }
    }
 
    xprintf(("\nConnected to: %s\n"
@@ -808,14 +833,24 @@ mainTask(SeCtx* ctx)
       See the following link for more information:
       realtimelogic.com/ba/doc/en/C/shark/md_md_Certificate_Management.html
       */
-   SharkSsl_setCAList(&sharkSsl, sharkSSL_New_RTL_ECC_CA);
+   if(!SharkSsl_setCAListEx(&sharkSsl, sharkSSL_New_RTL_ECC_CA,
+                          sizeof(sharkSSL_New_RTL_ECC_CA)))
+   {
+      xprintf(("Invalid CA list\n"));
+      SharkSsl_destructor(&sharkSsl);
+      setProgramStatus(ProgramStatus_SocketError);
+      return;
+   }
 
    SharkMQ_constructor(&smq, buf, sizeof(buf));
    SharkMQ_setCtx(&smq, ctx);  /* Required for bare-metal env. */
    setProxy(&smq); /* Implemented for host build (SOCKS5 or HTTP proxy) */
 
-   /* It is very important to seed the SharkSSL RNG generator */
-   sharkssl_entropy(baGetUnixTime() ^ (ptrdiff_t)&sharkSsl);
+   /* Demonstration seed only: a function address is predictable and does not
+    * provide cryptographic entropy. Before using this code in a product, replace
+    * this with proper RNG seeding from your platform's entropy source.
+    */
+   sharkssl_entropy((U32)(ptrdiff_t)mainTask);
    scon = SharkSsl_createCon(&sharkSsl);
    setChaChaCipher(scon);
    setProgramStatus(ProgramStatus_Starting);

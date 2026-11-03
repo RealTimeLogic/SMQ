@@ -242,3 +242,22 @@ Set up your own IoT solution as follows:
    tutorial for how to set up your own IoT solution.
 4. Modify [examples/LED-SMQ.c](examples/LED-SMQ.c) and change the domain URL
    (`SMQ_DOMAIN`) to your own IoT server.
+
+## SDK source copies
+
+`src/` is a byte-for-byte copy of the SDK's `xrc/microcontroller/` source
+files, excluding version-control metadata. Keep the full directory together
+when updating it. Rebuild all client and application objects after an update;
+the public `SMQ` structure can change between SDK versions.
+
+The LED example also copies `LED-SMQ.c`, `led-host-sim.ch` and `ledctrl.h`
+from the SDK's `examples/SMQ/src/` directory. Copy these three files together.
+`LED-SMQ.c` already supplies the desktop `main()`; do not add the SDK's separate
+`LED-SMQ-Main.c` wrapper to this build. The introductory, light-bulb and weather
+examples, broker, Makefile and Visual Studio projects are maintained here.
+
+The current source requires C99 integer types and handles SMQ byte order
+internally. Do not add `B_LITTLE_ENDIAN` or `B_BIG_ENDIAN` build definitions.
+Desktop builds use the supplied Windows or POSIX socket port. Bare-metal
+`SeCtx` integrations still require an application/SDK `TargConfig.h` and the
+selected network stack; this repository is not a complete board SDK.

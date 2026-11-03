@@ -9,9 +9,9 @@
  ****************************************************************************
  *            HEADER
  *
- *   $Id: SMQ.h 5029 2022-01-16 21:32:09Z wini $
+ *   $Id: SMQ.h 6686 2026-10-29 23:59:57Z wini $
  *
- *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2022
+ *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
@@ -56,7 +56,7 @@
 
 /** \defgroup SMQClientErrorCodes Error codes returned by function SMQ_getMessage
 \ingroup SMQClient
-\anchor SMQClientErrorCodes hello
+\anchor SMQClientErrorCodes
 @{
 */
 
@@ -163,22 +163,35 @@ typedef struct SMQ
    /** Read frame data using SMQ_getMessage until: frameLen - bytesRead = 0 */
    U16 bytesRead;
    U8 inRecv; /* boolean set to true when thread blocked in SMQ_recv */
+   U8 recvPending; /* partial frame retained after timeout */
 #ifdef __cplusplus
 
 /** Create a SimpleMQ client instance.
     \see SMQ_constructor
-*/
+    @param buf is used for internal management and must not be less than 127 bytes and not smaller than the largest control frame. Function SMQ_getMessage will return SMQE_BUF_OVERFLOW if the buffer is not sufficiently large.
+    @param bufLen buffer length.
+ */
    SMQ(U8* buf, U16 bufLen);
 
 
 /** Initiate the SMQ server connection. 
     \see SMQ_init
-*/
+    @param url is a URL that starts with http:// and this URL must be to a server resource that initiates a SimpleMQ connection.
+    @param rnd (out param) a random number created by the server. This number can be used for securing hash based password encryption.
+    @return 0 on success, error code from TCP/IP stack, or SimpleMQ error code . SMQ::buf is set to the IP address of the client as seen by the broker.
+ */
    int init(const char* url, U32* rnd);
 
 /** Connect/establish a persistent SimpleMQ connection.
     \see SMQ_connect
-*/
+    @param uid a universally unique client identifier (uid) must be unique across all clients connecting to the same broker instance. The uid is preferably a stringified version of the client's Ethernet MAC address.
+    @param uidLen the uid length.
+    @param credentials provide credentials if required by the broker instance.
+    @param credLen credentials length.
+    @param info a string that provides information to optional server code interacting with the broker. This string is also passed into the optional broker's authentication callback function.
+    @param infoLen length of info.
+    @return 0 on success, error code from TCP/IP stack, SimpleMQ error code , or one of the following error codes from the broker:
+ */
    int connect(const char* uid, int uidLen, const char* credentials,
                     U8 credLen, const char* info, int infoLen);
 
@@ -197,26 +210,34 @@ typedef struct SMQ
 
 /** Create a topic an fetch the topic ID (tid).
     \see SMQ_create
-*/
+    @param topic the topic name where you plan on publishing messages.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
+ */
    int create(const char* topic);
 
 
 /** Create a sub-topic and fetch the subtopic ID.
     \see SMQ:createsub
-*/
+    @param subtopic the sub-topic name you want registered.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
+ */
    int createsub(const char* subtopic);
 
 
 /** The response to SMQ_subscribe is asynchronous and returned as status
     #SMQ_SUBACK via #SMQ_getMessage.
     \see SMQ_subscribe
-*/
+    @param topic the topic name to subscribe to.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
+ */
    int subscribe(const char* topic);
 
 
 /** Requests the broker to unsubscribe the server from a topic.
     \see SMQ_unsubscribe
-*/
+    @param tid the topic name's Topic ID.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
+ */
    int unsubscribe(U32 tid);
 
 
@@ -224,52 +245,72 @@ typedef struct SMQ
     name must have previosly been been resolved by #SMQ_create and
     sub-topic should preferably have been created by #SMQ_createsub.
     \see SMQ_publish
-*/
+    @param data message payload.
+    @param len payload length.
+    @param tid the topic ID (created with SMQ_create).
+    @param subtid optional sub-topic ID preferably created with SMQ_createsub.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
+ */
    int publish(const void* data, int len, U32 tid, U32 subtid);
 
 
 /** Publish a message in chunks and request the broker to assemble the
     message before publishing to the subscriber(s).
     \see SMQ_wrtstr
-*/
+    @param str a string.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
+ */
    int wrtstr(const char* str);
 
 /** Publish a message in chunks and request the broker to assemble the
     message before publishing to the subscriber(s).
     \see SMQ_write
-*/
+    @param data message payload.
+    @param len payload length.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
+ */
    int write( const void* data, int len);
 
 /** Flush the internal buffer and request the broker to assemble all
     stored fragments as one message.
     \see SMQ_pubflush
-*/
+    @param tid the topic ID (created with SMQ_create).
+    @param subtid optional sub-topic ID preferably created with SMQ_createsub.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
+ */
    int pubflush(U32 tid, U32 subtid);
 
 
 /** Request the broker to provide change notification events when the
     number of subscribers to a specific topic changes. Ephemeral topic
     IDs can also be observed.
-    \see SMQ_observe
-*/
+    \see SMQ_observe for details
+    @param tid the Topic ID you which to observe.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
+ */
    int observe(U32 tid);
 
 
 /** Stop receiving change notifications for a topic ID or ephemeral topic ID.
     \see SMQ_unobserve
-*/
+    @param tid the Topic ID you no longer want to observe.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
+ */
    int unobserve(U32 tid);
 
 
 /** Wait for messages sent from the broker.
     \see SMQ_getMessage
-*/
+    @param msg a pointer to the response data (out param)
+    @return a negative value signals an error code or an asynchronous response code . zero signals timeout. a value greater than zero signals the reception of a full message or a message fragment. See receiving large frames for details. Receiving large frames: The SimpleMQ protocol is frame based, but the function can return a fragment before the complete SimpleMQ frame is received if the frame sent by the peer is larger than the provided buffer. The frame length is returned in SMQ::frameLen and the data consumed thus far is returned in SMQ::bytesRead . The complete frame is consumed when frameLen == bytesRead.
+ */
    int getMessage(U8** msg);
 
 
 /** Returns the message size, which is SMQ::frameLen - 15.
     \see SMQ_getMsgSize
-*/
+    @return The message size, which is  SMQ::frameLen  - 15.
+ */
    int getMsgSize();
 
 #endif
@@ -375,6 +416,7 @@ void SMQ_destructor(SMQ* o);
 
     \param o the SMQ instance.
     \param topic the topic name where you plan on publishing messages.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
  */
 int SMQ_create(SMQ* o, const char* topic);
 
@@ -386,6 +428,7 @@ int SMQ_create(SMQ* o, const char* topic);
 
     \param o the SMQ instance.
     \param subtopic the sub-topic name you want registered.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
  */
 int SMQ_createsub(SMQ* o, const char* subtopic);
 
@@ -397,6 +440,7 @@ int SMQ_createsub(SMQ* o, const char* subtopic);
 
     \param o the SMQ instance.
     \param topic the topic name to subscribe to.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
  */
 int SMQ_subscribe(SMQ* o, const char* topic);
 
@@ -404,6 +448,7 @@ int SMQ_subscribe(SMQ* o, const char* topic);
 /** Requests the broker to unsubscribe the server from a topic.
     \param o the SMQ instance.
     \param tid the topic name's Topic ID.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
  */
 int SMQ_unsubscribe(SMQ* o, U32 tid);
 
@@ -416,6 +461,7 @@ int SMQ_unsubscribe(SMQ* o, U32 tid);
     \param len payload length.
     \param tid the topic ID (created with SMQ_create).
     \param subtid optional sub-topic ID preferably created with SMQ_createsub.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
  */
 int SMQ_publish(SMQ* o, const void* data, int len, U32 tid, U32 subtid);
 
@@ -430,6 +476,7 @@ int SMQ_publish(SMQ* o, const void* data, int len, U32 tid, U32 subtid);
 
     \param o the SMQ instance.
     \param str a string.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
  */
 int SMQ_wrtstr(SMQ* o, const char* str);
 
@@ -445,6 +492,7 @@ int SMQ_wrtstr(SMQ* o, const char* str);
     \param o the SMQ instance.
     \param data message payload.
     \param len payload length.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
  */
 int SMQ_write(SMQ* o,  const void* data, int len);
 
@@ -463,7 +511,7 @@ int SMQ_write(SMQ* o,  const void* data, int len);
     SMQ_wrtstr(smq, "World");
     SMQ_pubflush(smq,tid,subtid);
     \endcode
-
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
  */
 int SMQ_pubflush(SMQ* o, U32 tid, U32 subtid);
 
@@ -479,8 +527,12 @@ int SMQ_pubflush(SMQ* o, U32 tid, U32 subtid);
     Change notification events are received as #SMQ_SUBCHANGE via
     #SMQ_getMessage.
 
+    See the [broker's observe documentation](../../../lua/SMQ.html#observe)
+    for details on using 'observe'
+
     \param o the SMQ instance.
     \param tid the Topic ID you which to observe.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
  */
 int SMQ_observe(SMQ* o, U32 tid);
 
@@ -488,6 +540,7 @@ int SMQ_observe(SMQ* o, U32 tid);
 /** Stop receiving change notifications for a topic ID or ephemeral topic ID.
     \param o the SMQ instance.
     \param tid the Topic ID you no longer want to observe.
+    @return 0 when the operation is sent/buffered successfully, or a negative protocol, buffer, or transport error. Broker acknowledgments, where applicable, arrive through SMQ_getMessage().
  */
 int SMQ_unobserve(SMQ* o, U32 tid);
 

@@ -10,9 +10,9 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: selib.c 4914 2021-12-01 18:24:30Z wini $
+ *   $Id: selib.c 6686 2026-10-29 23:59:57Z wini $
  *
- *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2018
+ *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
@@ -40,7 +40,6 @@
 #ifndef NO_BSD_SOCK
 
 #if !defined(_WIN32) && !defined(closesocket)
-#define INVALID_SOCKET -1
 #define closesocket close
 #endif
 
@@ -56,8 +55,16 @@ static int readtmo(SOCKET sock, U32 tmo)
    tv.tv_sec = tmo / 1000;
    tv.tv_usec = (tmo % 1000) * 1000;
    FD_ZERO(&recSet);
+#ifdef WINFD_SET
+   WINFD_SET(sock, &recSet);
+#else
    FD_SET(sock, &recSet);
+#endif
+#ifdef SharkSSLWindows
+   return select(0, &recSet, 0, 0, &tv) > 0 ? 0 : -1;
+#else
    return select(sock+1, &recSet, 0, 0, &tv) > 0 ? 0 : -1;
+#endif
 }
 #endif
 
@@ -67,7 +74,7 @@ int se_connect(SOCKET* sock, const char* address, U16 port)
    unsigned int ip;
    struct sockaddr_in addr;
    struct hostent* hostInfo = gethostbyname(address);
-   *sock=-1;
+   *sock=INVALID_SOCKET;
    if(hostInfo)
       ip=((struct in_addr *)hostInfo->h_addr)->s_addr;
    else
@@ -79,7 +86,7 @@ int se_connect(SOCKET* sock, const char* address, U16 port)
    addr.sin_family = AF_INET;
    addr.sin_port = htons(port);
    addr.sin_addr.s_addr = ip;
-   if ((*sock = socket(AF_INET, SOCK_STREAM, 0)) < 0)
+   if ((*sock = socket(AF_INET, SOCK_STREAM, 0)) == INVALID_SOCKET)
       return -1;
    if(connect(*sock, (struct sockaddr*)&addr, sizeof(addr)) != INVALID_SOCKET)
       return 0;
@@ -96,7 +103,7 @@ int se_bind(SOCKET* sock, U16 port)
    addr.sin_family = AF_INET;
    addr.sin_port = htons(port);
    addr.sin_addr.s_addr = INADDR_ANY;
-   if((*sock = socket(AF_INET, SOCK_STREAM, 0)) < 0)
+   if((*sock = socket(AF_INET, SOCK_STREAM, 0)) == INVALID_SOCKET)
    {
       xprintf(("Socket error\n"));
       return -1;
@@ -134,11 +141,11 @@ int se_accept(SOCKET** listenSock, U32 timeout, SOCKET** outSock)
 {
    if(timeout != INFINITE_TMO)
    {
-      **outSock = -1;
+      **outSock = INVALID_SOCKET;
       if(readtmo(**listenSock,timeout))
          return 0;
    }
-   if( (**outSock=accept(**listenSock, 0, 0)) < 0 )
+   if( (**outSock=accept(**listenSock, 0, 0)) == INVALID_SOCKET )
       return -1;
    return 1;
 }
@@ -147,13 +154,13 @@ int se_accept(SOCKET** listenSock, U32 timeout, SOCKET** outSock)
 void se_close(SOCKET* sock)
 {
    closesocket(*sock);
-   *sock=-1;
+   *sock=INVALID_SOCKET;
 }
 
 
 int se_sockValid(SOCKET* sock)
 {
-   return *sock > 0 ? 1 : 0;
+   return *sock != INVALID_SOCKET ? 1 : 0;
 }
 
 
@@ -397,3 +404,117 @@ void SharkSslSha1Ctx_finish(SharkSslSha1Ctx *ctx, U8 digest[20])
    PUT_U32_BE(ctx->state[4], digest, 16);
 }
 #endif
+
+
+#if SHARKSSL_COMPAT && SE_SHA256
+/* Portable small-footprint SHA-256, adapted from SharkSslCrypto.c. */
+static const U32 seSha256Kt[64] =
+{
+   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5,
+   0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+   0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+   0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+   0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc,
+   0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+   0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+   0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+   0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+   0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+   0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3,
+   0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+   0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5,
+   0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+   0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+};
+
+#define SE_SHA256_ROTR(x,n) (((x) >> (n)) | ((x) << (32 - (n))))
+
+static void
+seSha256Block(SharkSslSha256Ctx* ctx, const U8* data)
+{
+   U32 w[16], a, b, c, d, e, f, g, h, t1, t2;
+   unsigned int i;
+   for(i = 0; i < 16; i++)
+      w[i] = ((U32)data[i*4] << 24) | ((U32)data[i*4+1] << 16) |
+             ((U32)data[i*4+2] << 8) | data[i*4+3];
+   a=ctx->state[0]; b=ctx->state[1]; c=ctx->state[2]; d=ctx->state[3];
+   e=ctx->state[4]; f=ctx->state[5]; g=ctx->state[6]; h=ctx->state[7];
+   for(i = 0; i < 64; i++)
+   {
+      if(i >= 16)
+      {
+         U32 x=w[(i+1)&15], y=w[(i+14)&15];
+         w[i&15] += w[(i+9)&15] +
+            (SE_SHA256_ROTR(x,7) ^ SE_SHA256_ROTR(x,18) ^ (x>>3)) +
+            (SE_SHA256_ROTR(y,17) ^ SE_SHA256_ROTR(y,19) ^ (y>>10));
+      }
+      t1 = h + (SE_SHA256_ROTR(e,6) ^ SE_SHA256_ROTR(e,11) ^
+                SE_SHA256_ROTR(e,25)) + ((e & f) ^ (~e & g)) +
+                seSha256Kt[i] + w[i&15];
+      t2 = (SE_SHA256_ROTR(a,2) ^ SE_SHA256_ROTR(a,13) ^
+            SE_SHA256_ROTR(a,22)) + ((a & b) ^ (a & c) ^ (b & c));
+      h=g; g=f; f=e; e=d+t1; d=c; c=b; b=a; a=t1+t2;
+   }
+   ctx->state[0]+=a; ctx->state[1]+=b; ctx->state[2]+=c; ctx->state[3]+=d;
+   ctx->state[4]+=e; ctx->state[5]+=f; ctx->state[6]+=g; ctx->state[7]+=h;
+}
+
+int
+seSha256Ctx_constructor(SharkSslSha256Ctx* ctx)
+{
+   static const U32 initial[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372,
+      0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
+   ctx->total[0] = ctx->total[1] = 0;
+   memcpy(ctx->state, initial, sizeof(initial));
+   return 0;
+}
+
+int
+seSha256Ctx_append(SharkSslSha256Ctx* ctx, const U8* data, U32 len)
+{
+   U32 left = ctx->total[0] & 63, fill = 64 - left;
+   ctx->total[0] += len;
+   if(ctx->total[0] < len) ctx->total[1]++;
+   if(left && len >= fill)
+   {
+      memcpy(ctx->buffer+left, data, fill);
+      seSha256Block(ctx, ctx->buffer);
+      data += fill; len -= fill; left = 0;
+   }
+   while(len >= 64)
+   {
+      seSha256Block(ctx, data);
+      data += 64; len -= 64;
+   }
+   if(len) memcpy(ctx->buffer+left, data, len);
+   return 0;
+}
+
+int
+seSha256Ctx_finish(SharkSslSha256Ctx* ctx, U8 digest[SHARKSSL_SHA256_HASH_LEN])
+{
+   static const U8 padding[64] = { 0x80 };
+   U8 length[8];
+   U32 high = (ctx->total[0] >> 29) | (ctx->total[1] << 3);
+   U32 low = ctx->total[0] << 3;
+   U32 left = ctx->total[0] & 63;
+   unsigned int i;
+   for(i=0; i<4; i++)
+   {
+      length[i] = (U8)(high >> (24-i*8));
+      length[i+4] = (U8)(low >> (24-i*8));
+   }
+   seSha256Ctx_append(ctx, padding, left < 56 ? 56-left : 120-left);
+   seSha256Ctx_append(ctx, length, 8);
+   for(i=0; i<8; i++)
+   {
+      digest[i*4] = (U8)(ctx->state[i] >> 24);
+      digest[i*4+1] = (U8)(ctx->state[i] >> 16);
+      digest[i*4+2] = (U8)(ctx->state[i] >> 8);
+      digest[i*4+3] = (U8)ctx->state[i];
+   }
+   return 0;
+}
+#undef SE_SHA256_ROTR
+#endif /* SHARKSSL_COMPAT && SE_SHA256 */

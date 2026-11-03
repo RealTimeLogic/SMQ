@@ -10,9 +10,9 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: selibplat.h 4769 2021-06-11 17:29:36Z gianluca $
+ *   $Id: selibplat.h 6686 2026-10-29 23:59:57Z wini $
  *
- *   COPYRIGHT:  Real Time Logic LLC, 2018
+ *   COPYRIGHT:  Real Time Logic LLC, 2018 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
@@ -38,17 +38,23 @@
 #include "FreeRTOS_IP.h"
 #include "FreeRTOS_Sockets.h"
 
-#if !defined(B_LITTLE_ENDIAN) || defined(B_BIG_ENDIAN)
-#if ipconfigBYTE_ORDER == pdFREERTOS_BIG_ENDIAN
-#define B_BIG_ENDIAN
+#if !defined(ipconfigBYTE_ORDER) || !defined(pdFREERTOS_BIG_ENDIAN) || !defined(pdFREERTOS_LITTLE_ENDIAN)
+#error Missing FreeRTOS TCP byte-order declaration
+#elif ipconfigBYTE_ORDER == pdFREERTOS_BIG_ENDIAN
+#define SHARKSSL_FREERTOS_BYTE_ORDER BA_BYTE_ORDER_BIG_ENDIAN
+#elif ipconfigBYTE_ORDER == pdFREERTOS_LITTLE_ENDIAN
+#define SHARKSSL_FREERTOS_BYTE_ORDER BA_BYTE_ORDER_LITTLE_ENDIAN
 #else
-#define B_LITTLE_ENDIAN
+#error Unsupported FreeRTOS TCP byte order
 #endif
+#if BA_BYTE_ORDER != SHARKSSL_FREERTOS_BYTE_ORDER
+#error BA_BYTE_ORDER disagrees with ipconfigBYTE_ORDER
 #endif
 
 #define NO_BSD_SOCK
 
 #define SOCKET Socket_t
+#define SOCKET_constructor(o, ctx) ((void)(ctx), (*(o) = FREERTOS_INVALID_SOCKET))
 
 
 #ifdef SELIB_C
@@ -126,6 +132,7 @@ int se_connect(SOCKET* sock, const char* address, uint16_t port)
       FREERTOS_AF_INET,FREERTOS_SOCK_STREAM,FREERTOS_IPPROTO_TCP);
    if( ! *sock )
    {
+      *sock = FREERTOS_INVALID_SOCKET;
       return -1;
    }
    if(*sock == FREERTOS_INVALID_SOCKET)

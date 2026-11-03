@@ -10,9 +10,9 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: selib.h 3407 2014-06-24 22:44:50Z wini $
+ *   $Id: ledctrl.h 6657 2026-10-28 18:19:39Z wini $
  *
- *   COPYRIGHT:  Real Time Logic LLC, 2013 - 2015
+ *   COPYRIGHT:  Real Time Logic LLC, 2013 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
@@ -93,6 +93,11 @@ extern "C" {
   example be 1,2,3,4.
 */
 const LedInfo* getLedInfo(int* len);
+
+#if HOST_PLATFORM
+/* Callable desktop startup; LED-SMQ-Main.c supplies the optional main(). */
+int ledHostMain(int argc, char* argv[]);
+#endif
 
 
 /* Returns the name of this device. The name is presented by UI

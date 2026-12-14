@@ -1,4 +1,4 @@
-/**
+/*
  *     ____             _________                __                _
  *    / __ \___  ____ _/ /_  __(_)___ ___  ___  / /   ____  ____ _(_)____
  *   / /_/ / _ \/ __ `/ / / / / / __ `__ \/ _ \/ /   / __ \/ __ `/ / ___/
@@ -6,30 +6,34 @@
  * /_/ |_|\___/\__,_/_/ /_/ /_/_/ /_/ /_/\___/_____/\____/\__, /_/\___/
  *                                                       /____/
  *
+ *                 Barracuda Application Server
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: SMQClient.c 6686 2026-10-29 23:59:57Z wini $
+ *   $Id: SMQClient.c 7186 2026-12-14 19:18:18Z wini $
  *
  *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
- *   the software remain the property of Real Time Logic LLC.  This
+ *   the software remain the property of Real Time Logic LLC. This
  *   software may only be used in accordance with the terms and
  *   conditions stipulated in the corresponding license agreement under
- *   which the software has been supplied.  Any unauthorized use,
+ *   which the software has been supplied. Any unauthorized use,
  *   duplication, transmission, distribution, or disclosure of this
  *   software is expressly forbidden.
- *                                                                        
+ *
  *   This Copyright notice may not be removed or modified without prior
  *   written consent of Real Time Logic LLC.
- *                                                                         
+ *
  *   Real Time Logic LLC. reserves the right to modify this software
  *   without notice.
  *
  *               https://realtimelogic.com
- ****************************************************************************  
+ ****************************************************************************
+ */
+
+/*
  * SMQ C library:
  *  https://realtimelogic.com/ba/doc/en/C/reference/html/group__SMQClient.html
  */
@@ -185,18 +189,8 @@ SMQ_readData(SMQ* o, U16 size)
 static int
 SMQ_sendAll(SMQ* o, const void* data, int len)
 {
-   const U8* ptr = (const U8*)data;
-   while(len > 0)
-   {
-      int x = se_send(&o->sock, ptr, (U32)len);
-      if(x <= 0 || x > len)
-      {
-         se_close(&o->sock);
-         return o->status = x < 0 ? x : -1;
-      }
-      ptr += x;
-      len -= x;
-   }
+   int x = se_sendAll(&o->sock, data, len);
+   if(x < 0) return o->status = x;
    return 0;
 }
 

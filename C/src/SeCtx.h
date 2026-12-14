@@ -1,36 +1,36 @@
 /*
- *     ____             _________                __                _     
+ *     ____             _________                __                _
  *    / __ \___  ____ _/ /_  __(_)___ ___  ___  / /   ____  ____ _(_)____
  *   / /_/ / _ \/ __ `/ / / / / / __ `__ \/ _ \/ /   / __ \/ __ `/ / ___/
- *  / _, _/  __/ /_/ / / / / / / / / / / /  __/ /___/ /_/ / /_/ / / /__  
- * /_/ |_|\___/\__,_/_/ /_/ /_/_/ /_/ /_/\___/_____/\____/\__, /_/\___/  
- *                                                       /____/          
+ *  / _, _/  __/ /_/ / / / / / / / / / / /  __/ /___/ /_/ / /_/ / / /__
+ * /_/ |_|\___/\__,_/_/ /_/ /_/_/ /_/ /_/\___/_____/\____/\__, /_/\___/
+ *                                                       /____/
  *
+ *                 SharkSSL Embedded SSL/TLS Stack
  ****************************************************************************
- *            HEADER
+ *   PROGRAM MODULE
  *
- *   $Id: SeCtx.h 6657 2026-10-28 18:19:39Z wini $
+ *   $Id: SeCtx.h 7039 2026-11-30 20:47:43Z wini $
  *
  *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
- *   the software remain the property of Real Time Logic LLC.  This
+ *   the software remain the property of Real Time Logic LLC. This
  *   software may only be used in accordance with the terms and
  *   conditions stipulated in the corresponding license agreement under
- *   which the software has been supplied.  Any unauthorized use,
+ *   which the software has been supplied. Any unauthorized use,
  *   duplication, transmission, distribution, or disclosure of this
  *   software is expressly forbidden.
- *                                                                        
+ *
  *   This Copyright notice may not be removed or modified without prior
  *   written consent of Real Time Logic LLC.
- *                                                                         
+ *
  *   Real Time Logic LLC. reserves the right to modify this software
  *   without notice.
  *
- *               http://sharkssl.com
+ *               https://realtimelogic.com
  ****************************************************************************
- *
  */
 
 #define SE_CTX
@@ -58,6 +58,10 @@
 
 #include <setjmp.h>
 #include <TargConfig.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 struct SeCtx;
 
@@ -98,6 +102,10 @@ typedef struct SeCtx
 
 #ifdef DYNAMIC_SE_CTX
 void SeCtx_constructor(SeCtx* o,SeCtxTask t);
+/** Release the stack buffer owned by a dynamic context.
+ * \param o SeCtx *; required initialized context that is no longer running
+ * or scheduled. The context storage itself remains caller-owned.
+ */
 void SeCtx_destructor(SeCtx* o);
 #else
 
@@ -111,6 +119,11 @@ void SeCtx_destructor(SeCtx* o);
     \sa SeCtx_panic
  */
 void SeCtx_constructor(SeCtx* o, SeCtxTask t, void* buf, int bufLen);
+/** No operation for a context using a caller-supplied static stack buffer.
+ * \param o SeCtx *; initialized context. Retire it from the scheduler before
+ * releasing its caller-owned storage. With DYNAMIC_SE_CTX, this name is a
+ * function that releases the dynamically allocated stack buffer.
+ */
 #define SeCtx_destructor(o)
 #endif
 
@@ -126,3 +139,7 @@ void SeCtx_restore(SeCtx* o);
 void SeCtx_panic(SeCtx* o, U32 size);
 
 /** @} */ /* end group SeCtx */
+
+#ifdef __cplusplus
+}
+#endif

@@ -1,4 +1,4 @@
-/**
+/*
  *     ____             _________                __                _
  *    / __ \___  ____ _/ /_  __(_)___ ___  ___  / /   ____  ____ _(_)____
  *   / /_/ / _ \/ __ `/ / / / / / __ `__ \/ _ \/ /   / __ \/ __ `/ / ___/
@@ -10,16 +10,16 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: SeCtx.c 5853 2026-08-17 09:48:31Z gianluca $
+ *   $Id: SeCtx.c 7186 2026-12-14 19:18:18Z wini $
  *
  *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
- *   the software remain the property of Real Time Logic LLC.  This
+ *   the software remain the property of Real Time Logic LLC. This
  *   software may only be used in accordance with the terms and
  *   conditions stipulated in the corresponding license agreement under
- *   which the software has been supplied.  Any unauthorized use,
+ *   which the software has been supplied. Any unauthorized use,
  *   duplication, transmission, distribution, or disclosure of this
  *   software is expressly forbidden.
  *
@@ -29,21 +29,16 @@
  *   Real Time Logic LLC. reserves the right to modify this software
  *   without notice.
  *
- *               http://realtimelogic.com
+ *               https://realtimelogic.com
  ****************************************************************************
+ */
 
-
-
-
+/*
 SeCtx ( Socket Example Library Context Manager) for bare metal systems.
 
 Documentation:
 https://realtimelogic.com/ba/doc/en/C/shark/group__BareMetal.html
-
-
-
-
-*/
+ */
 
 #include "selib.h"
 
@@ -101,7 +96,7 @@ SeCtx_saveStackOrSwitchContext(SeCtx* o, U8 switchContext)
 
 #ifdef DYNAMIC_SE_CTX
 void
-SeCtx_constructor(SeCtx* o, SeCtxTask* t)
+SeCtx_constructor(SeCtx* o, SeCtxTask t)
 {
    baAssert(sizeof(int) >= sizeof(void*));
    memset(o, 0, sizeof(SeCtx));

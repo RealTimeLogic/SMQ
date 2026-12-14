@@ -132,11 +132,11 @@ void PubJSonArray::publish(ExampleStructA& a)
    encoder.set("{sdf}", "str",a.str, "i",a.i, "d",a.d);
    for(int i=0 ; i < 10 ; i++)
    {
-      char buf[20];
+      char label[20];
       //Function basnprintf is in the BufPrint lib/
-      basnprintf(buf,sizeof(buf),"Counter=%d",i);
+      basnprintf(label,sizeof(label),"Counter=%d",i);
       // This may trigger PubJSonArray::flush
-      encoder.set("{sdf}", "str",buf, "i",i, "d",rand()/3);
+      encoder.set("{sdf}", "str",label, "i",i, "d",rand()/3.0);
       if( ! err.noError() ) break;
    }
    encoder.endArray(); // JSON: ]

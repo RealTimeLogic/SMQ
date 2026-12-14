@@ -10,16 +10,16 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: ledctrl.h 6657 2026-10-28 18:19:39Z wini $
+ *   $Id: ledctrl.h 7039 2026-11-30 20:47:43Z wini $
  *
  *   COPYRIGHT:  Real Time Logic LLC, 2013 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
- *   the software remain the property of Real Time Logic LLC.  This
+ *   the software remain the property of Real Time Logic LLC. This
  *   software may only be used in accordance with the terms and
  *   conditions stipulated in the corresponding license agreement under
- *   which the software has been supplied.  Any unauthorized use,
+ *   which the software has been supplied. Any unauthorized use,
  *   duplication, transmission, distribution, or disclosure of this
  *   software is expressly forbidden.
  *
@@ -29,10 +29,8 @@
  *   Real Time Logic LLC. reserves the right to modify this software
  *   without notice.
  *
- *               http://realtimelogic.com
- *               http://sharkssl.com
+ *               https://realtimelogic.com
  ****************************************************************************
- *
  */
 
 #ifndef _ledctrl_h
@@ -93,12 +91,6 @@ extern "C" {
   example be 1,2,3,4.
 */
 const LedInfo* getLedInfo(int* len);
-
-#if HOST_PLATFORM
-/* Callable desktop startup; LED-SMQ-Main.c supplies the optional main(). */
-int ledHostMain(int argc, char* argv[]);
-#endif
-
 
 /* Returns the name of this device. The name is presented by UI
    clients such as browsers.

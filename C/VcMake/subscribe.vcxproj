@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="JsonPath.props" />
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
       <Configuration>Debug</Configuration>
@@ -11,12 +12,12 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\JSON\src\AllocatorIntf.c" />
-    <ClCompile Include="..\..\JSON\src\BaAtoi.c" />
-    <ClCompile Include="..\..\JSON\src\BufPrint.c" />
-    <ClCompile Include="..\..\JSON\src\JDecoder.c" />
-    <ClCompile Include="..\..\JSON\src\JParser.c" />
-    <ClCompile Include="..\..\JSON\src\JVal.c" />
+    <ClCompile Include="$(JsonRoot)\src\AllocatorIntf.c" />
+    <ClCompile Include="$(JsonRoot)\src\BaAtoi.c" />
+    <ClCompile Include="$(JsonRoot)\src\BufPrint.c" />
+    <ClCompile Include="$(JsonRoot)\src\JDecoder.c" />
+    <ClCompile Include="$(JsonRoot)\src\JParser.c" />
+    <ClCompile Include="$(JsonRoot)\src\JVal.c" />
     <ClCompile Include="..\examples\subscribe.cpp" />
     <ClCompile Include="..\src\selib.c" />
     <ClCompile Include="..\src\SMQClient.c" />
@@ -45,18 +46,17 @@
   <PropertyGroup>
     <_ProjectFileVersion>10.0.30128.1</_ProjectFileVersion>
     <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">$(SolutionDir)$(Configuration)\</OutDir>
-    <IntDir Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">$(Configuration)\sub\</IntDir>
+    <IntDir>$(Configuration)\$(ProjectName)\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>..\src;..\src\arch\Windows;..\..\JSON\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\src;..\src\arch\Windows;$(JsonRoot)\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NO_JVAL_DEPENDENCY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <MinimalRebuild>true</MinimalRebuild>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
       <WarningLevel>Level4</WarningLevel>
-      <DebugInformationFormat>EditAndContinue</DebugInformationFormat>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <DisableSpecificWarnings>4996;4127;%(DisableSpecificWarnings)</DisableSpecificWarnings>
     </ClCompile>
     <Link>
@@ -70,7 +70,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <ClCompile>
-      <AdditionalIncludeDirectories>..\src;..\src\arch\Windows;..\..\JSON\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\src;..\src\arch\Windows;$(JsonRoot)\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NO_JVAL_DEPENDENCY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <FavorSizeOrSpeed>Size</FavorSizeOrSpeed>
       <WholeProgramOptimization>true</WholeProgramOptimization>

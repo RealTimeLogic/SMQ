@@ -39,11 +39,12 @@ cd C
 make
 ```
 
-If the JSON directory is not present, the Makefile skips `publish` and
-`subscribe` and still builds the examples that do not require JSON.
+The Makefile and [Visual Studio projects](VcMake/) look for `SMQ/JSON`
+first, then for a `JSON` checkout beside `SMQ`. For another location, set
+`JSON_ROOT` when running make or `JsonRoot` when running MSBuild.
 
-**Windows users:** Compile and run the examples using the project files in
-[VcMake](VcMake/).
+On Linux, run `make WeatherApp` in `C` to build the weather example with
+JSON. Without JSON, `make` still builds `LED-SMQ` and, with g++, `bulb`.
 
 The publish and subscribe examples require an SMQ broker running on
 the same computer. Run the broker as follows:
@@ -245,16 +246,16 @@ Set up your own IoT solution as follows:
 
 ## SDK source copies
 
-`src/` is a byte-for-byte copy of the SDK's `xrc/microcontroller/` source
-files, excluding version-control metadata. Keep the full directory together
-when updating it. Rebuild all client and application objects after an update;
-the public `SMQ` structure can change between SDK versions.
+The BAS SDK supplies `SMQ.h`, `SMQClient.c`, `selib.h` and `selib.c` from
+`xrc/microcontroller/`. The socket ports in `src/arch/`, `SeCtx.c` and
+`SeCtx.h` come from `src/plugins/SharkSSL/examples/` in the same SDK.
+Rebuild all client and application objects after an update because the
+public `SMQ` structure can change between SDK versions.
 
-The LED example also copies `LED-SMQ.c`, `led-host-sim.ch` and `ledctrl.h`
-from the SDK's `examples/SMQ/src/` directory. Copy these three files together.
-`LED-SMQ.c` already supplies the desktop `main()`; do not add the SDK's separate
-`LED-SMQ-Main.c` wrapper to this build. The introductory, light-bulb and weather
-examples, broker, Makefile and Visual Studio projects are maintained here.
+Copy `LED-SMQ.c`, `led-host-sim.ch` and `ledctrl.h` together from the
+SharkSSL examples directory. `LED-SMQ.c` supplies the desktop `main()`.
+The introductory, light-bulb and weather examples, broker, Makefile and
+Visual Studio projects are maintained here.
 
 The current source requires C99 integer types and handles SMQ byte order
 internally. Do not add `B_LITTLE_ENDIAN` or `B_BIG_ENDIAN` build definitions.

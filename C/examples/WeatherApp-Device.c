@@ -1,4 +1,4 @@
-/* 
+/*
    Command line based simulated native-UI for:
    https://simplemq.com/WeatherApp/
    Documentation:
@@ -61,7 +61,7 @@ typedef struct
 {
    AllocatorIntf super;
    U8* buf;
-   size_t bufsize; 
+   size_t bufsize;
    size_t cursor;
 } JPValFactAllocator;
 
@@ -113,6 +113,12 @@ static char* simpleMqUrl; /* defaults to SIMPLEMQ_DOMAIN */
 #define KEY_UP_ARROW 1000
 #define KEY_DOWN_ARROW 1001
 
+#ifndef _WIN32
+#include <net/if.h>
+#include <termios.h>
+static void getMacAddr(char macaddr[6], const char* ifname);
+#endif
+static void printUniqueID(const char* uuid, int uuidLen);
 
 int getUniqueId(const char** id)
 {
@@ -203,6 +209,30 @@ static void startBrowser(void)
 
 #define startBrowser(x)
 
+/* Poll the terminal without blocking the SMQ message loop. */
+static int
+xgetch(void)
+{
+   struct termios original, keys;
+   unsigned char seq[3];
+   ssize_t n;
+   if(tcgetattr(STDIN_FILENO, &original) != 0)
+      return 0;
+   keys = original;
+   keys.c_lflag &= ~(ICANON | ECHO);
+   keys.c_cc[VMIN] = keys.c_cc[VTIME] = 0;
+   if(tcsetattr(STDIN_FILENO, TCSANOW, &keys) != 0)
+      return 0;
+   n = read(STDIN_FILENO, seq, sizeof(seq));
+   tcsetattr(STDIN_FILENO, TCSANOW, &original);
+   if(n == 3 && seq[0] == 27 && seq[1] == '[')
+   {
+      if(seq[2] == 'A') return KEY_UP_ARROW;
+      if(seq[2] == 'B') return KEY_DOWN_ARROW;
+   }
+   return 0;
+}
+
 static void
 die(const char* fmt, ...)
 {
@@ -227,23 +257,23 @@ getMacAddr(char macaddr[6], const char* ifname)
    struct sockaddr *addr;
    /* Get a socket handle. */
    sck = socket(PF_INET, SOCK_DGRAM, 0);
-   if(sck < 0) 
+   if(sck < 0)
       die("socket: %s",strerror(errno));
    /* Query available interfaces. */
    ifc.ifc_len = sizeof(buf);
    ifc.ifc_buf = buf;
-   if(ioctl(sck, SIOCGIFCONF, &ifc) < 0) 
+   if(ioctl(sck, SIOCGIFCONF, &ifc) < 0)
       die("ioctl(SIOCGIFCONF) %s", strerror(errno));
    /* Iterate through the list of interfaces. */
    ifr = ifc.ifc_req;
    nInterfaces = ifc.ifc_len / sizeof(struct ifreq);
-   for(i = 0; i < nInterfaces; i++) 
+   for(i = 0; i < nInterfaces; i++)
    {
       unsigned long ipaddr;
       item = &ifr[i];
       addr = &(item->ifr_addr);
       /* Get the IP address*/
-      if(ioctl(sck, SIOCGIFADDR, item) < 0) 
+      if(ioctl(sck, SIOCGIFADDR, item) < 0)
       {
          perror("ioctl(OSIOCGIFADDR)");
          continue;
@@ -258,7 +288,7 @@ getMacAddr(char macaddr[6], const char* ifname)
       }
       break;
    }
-   close(sck);   
+   close(sck);
    if(i == nInterfaces)
       die("Cannot get a MAC address\n");
    memcpy(macaddr, item->ifr_hwaddr.sa_data, 6);
@@ -349,7 +379,7 @@ month2String(S32 month)
 }
 
 
-/* 
+/*
    The server fetched correct time from the atomic time server
    time.nist.gov, adjusts the time for the device's time zone, and
    sends the time to the device at regular intervals. The device must
@@ -357,7 +387,7 @@ month2String(S32 month)
    translated to human readable values by using function gmtime (See
    example below). This data must be updated and displayed on the UI
    every second.
-  
+
    Unix time info: https://en.wikipedia.org/wiki/Unix_time
  */
 static void
@@ -387,7 +417,7 @@ setSystemTime(time_t secondsSinceJan1970)
   Data is sent from the server to the device as JSON. The JSON data is
   provided as a JVal JSON tree. See the documentation for JVal for how
   to extract data and how to use the utility function JVal_get.
-  https://realtimelogic.com/ba/doc/en/C/reference/html/structJVal.html 
+  https://realtimelogic.com/ba/doc/en/C/reference/html/structJVal.html
  */
 static int
 weatherForecastMsg(JVal* rootVal, S32* tzOffs)
@@ -476,7 +506,7 @@ weatherForecastMsg(JVal* rootVal, S32* tzOffs)
   Data is sent from the server to the device as JSON. The JSON data is
   provided as a JVal JSON tree. See the documentation for JVal for how
   to extract data and how to use the utility function JVal_get.
-  https://realtimelogic.com/ba/doc/en/C/reference/html/structJVal.html 
+  https://realtimelogic.com/ba/doc/en/C/reference/html/structJVal.html
  */
 static int
 currentWeatherMsg(JVal* rootVal, S32 tzOffs)
@@ -520,7 +550,7 @@ setThermostatTemp(S32 temp)
    xprintf(("Thermostat temperature: %d\n", thermostatTemp));
 }
 
-/* 
+/*
    This function is called every 50 millisecond. The function must
    return the thermostat temperature. The main function mainIoT()
    sends the thermostat temperature to the broker if the temperature
@@ -529,7 +559,9 @@ setThermostatTemp(S32 temp)
 static S32
 pollThermostatTemp(S32 temp)
 {
+#ifdef _WIN32
    if(xkbhit())
+#endif
    {
       int c = xgetch();
       if(c == KEY_UP_ARROW)
@@ -541,7 +573,7 @@ pollThermostatTemp(S32 temp)
 }
 
 
-/* 
+/*
    The server side weather app sends information about the number of
    connected browser(s) each time a browser connects or
    disconnects. This information can optionally be displayed on the
@@ -654,10 +686,10 @@ pubJson(SharkMQ* smq, U32 tid, U32 subtid, const char* fmt, ...)
    bp.bufSize = sizeof(buf);
    JEncoder_constructor(&jenc, &jerr, &bp);
 
-   va_start(argList, fmt); 
+   va_start(argList, fmt);
    retv=JEncoder_vSetJV(&jenc,&fmt,&argList) || JEncoder_commit(&jenc);
    va_end(argList);
-   
+
    /* zero OK, negative value: error */
    return retv || SharkMQ_pubflush(smq, tid, subtid);
 }
@@ -719,7 +751,7 @@ timezoneMsg(JVal* rootVal, S32* tzOffs)
    return -1;
 }
 
-       
+
 /* Send temperature to server.
 
    serverTid: Server's ephemeral TID
@@ -816,7 +848,7 @@ mainIoT(SharkMQ* smq, const char* smqUniqueId, int smqUniqueIdLen)
    /* State : Startup.
     *  The server weather app immediately sends a hello message to device etid.
     */
-   if(SharkMQ_getMessage(smq, &msg) <= 0 || 
+   if(SharkMQ_getMessage(smq, &msg) <= 0 ||
       smq->tid != smq->clientTid ||
       smq->subtid != MSG_SERVER_HELLO)
    {
@@ -846,10 +878,10 @@ mainIoT(SharkMQ* smq, const char* smqUniqueId, int smqUniqueIdLen)
       if(len < 0) /* We received a control message or an error code */
       {
          switch(len)
-         {  
+         {
             /* Error codes */
 
-            case SMQE_DISCONNECT: 
+            case SMQE_DISCONNECT:
                xprintf(("Disconnect request from server\n"));
                return -1; /* Not allowed to reconnect */
 

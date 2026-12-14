@@ -1,4 +1,4 @@
-/**
+/*
  *     ____             _________                __                _
  *    / __ \___  ____ _/ /_  __(_)___ ___  ___  / /   ____  ____ _(_)____
  *   / /_/ / _ \/ __ `/ / / / / / __ `__ \/ _ \/ /   / __ \/ __ `/ / ___/
@@ -10,16 +10,16 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: LED-SMQ.c 6686 2026-10-29 23:59:57Z wini $
+ *   $Id: LED-SMQ.c 7050 2026-12-01 19:13:16Z wini $
  *
  *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
- *   the software remain the property of Real Time Logic LLC.  This
+ *   the software remain the property of Real Time Logic LLC. This
  *   software may only be used in accordance with the terms and
  *   conditions stipulated in the corresponding license agreement under
- *   which the software has been supplied.  Any unauthorized use,
+ *   which the software has been supplied. Any unauthorized use,
  *   duplication, transmission, distribution, or disclosure of this
  *   software is expressly forbidden.
  *
@@ -31,96 +31,22 @@
  *
  *               https://realtimelogic.com
  ****************************************************************************
-  
-   SMQ LED example.
-
-   This code is the device side for the SMQ LED controller, an example
-   that enables LEDs in a device to be controlled from a browser and
-   Java (including Android).
-
-   When this code runs, it connects to our public SMQ test broker. The
-   device will show up on the following page:
-     https://simplemq.com/m2m-led/
-   The device code can also be controlled using an Android app:
-     https://play.google.com/store/apps/details?id=demo.smq_android
-
-   This example's tutorial can be found online:
-   https://makoserver.net/articles/Browser-to-Device-LED-Control-using-SimpleMQ
-   The device code details can be found under section "Device C
-   code".
-
-   TL;DR:
-   The bulk of the implementation is in function m2mled() below. For a
-   more basic SMQ C example, see the following tutorial and the
-   accompanying C code example:
-   https://realtimelogic.com/articles/Modern-Approach-to-Embedding-a-Web-Server-in-a-Device
-
- SharkMQ v.s. SMQ (secure v.s. non secure):
-   This example can be compiled with SharkMQ (TLS) or standard SMQ (non secure).
-   SharkMQ lib: https://realtimelogic.com/ba/doc/en/C/shark/group__SMQLib.html
-   SMQ lib: https://realtimelogic.com/ba/doc/en/C/reference/html/structSMQ.html
-   This example uses the SharkMQ compatibility API when compiled for
-   standard SMQ, thus making it easy to upgraded to a secure version,
-   if needed. The macro SMQ_SEC is defined when SMQ.h is the SharkMQ
-   (secure) version.
- GitHub:
-   This example is included in the following GitHub repositories:
-     Using SharkMQ: https://github.com/RealTimeLogic/SharkSSL
-     Using SMQ:     https://github.com/RealTimeLogic/SMQ
- Ready to run RTOS example:
-   This example is also included in the SharkSSL ESP32 IDE:
-     https://realtimelogic.com/downloads/sharkssl/ESP32/
-
- SMQ Broker:
-   To set up your own SMQ broker (server), download the Mako Server
-   and activate the tutorials. A ready to use broker is included in
-   the tutorials:
-      https://makoserver.net/download/
-   Online broker tutorial:
-     https://makoserver.net/articles/Setting-up-a-Low-Cost-SMQ-IoT-Broker
-
- Porting:
-   The code is designed for embedded devices, but can also be run on a
-   host computer (Windows/Linux) as a simulated device with four
-   simulated LEDs.
-
-   The macro HOST_PLATFORM must be defined if compiled and run on a
-   non embedded platform (HLOS). The code within this section sets up
-   the simulated environment found in led-host-sim.ch. Do not set this
-   macro if the code is to be cross compiled for an embedded device.
-
-   When cross compiling for an embedded device, create a separate C
-   file and include ledctrl.h. The C file must have the following
-   functions (used by the generic code in this file):
-     * int getUniqueId(const U8* id);
-     * const LedInfo* getLedInfo(int* len);
-     * const char* getDevName(void);
-     * int setLed(int ledId, int on);
-     * int setLedFromDevice(int* ledId, int* on);
-     * int getLedState(int ledId, int on, int set);
-     * void setProgramStatus(ProgramStatus s);
-     * xprintf (selib.h)
-   See the following documentation for how to interface the LED
-   functions with your hardware:
-   https://realtimelogic.com/ba/doc/en/C/shark/md_md_Examples.html#LedDemo
-
-   The above functions are documented in ledctrl.h. You may also study
-   the simulated versions under the HOST_PLATFORM code section
-   below. Function xprintf is optional and used if macro XPRINTF=1. If
-   enabled, program status is printed during operation.
-
  */
 
-
-/* SMQ Broker URL:
-   Change the domain/url if you are running your own broker
-   Note: you can also set the domain at the command prompt when in
-   simulation mode. The default settings connect to our online SMQ broker.
- Local SMQ Broker:
-   When running this program and Mako Server examples on the same server:
-   #define SMQ_DOMAIN "https://localhost"
+/*
+ * Connect a device to an SMQ broker and exchange browser commands and LED
+ * events.
+ * Learn device registration, topic/subtopic IDs and routing replies to one
+ * browser or all subscribers. Host builds use led-host-sim.ch; boards
+ * implement ledctrl.h. Configure trust and replace demonstration entropy for
+ * a product.
+ * Build and browser walkthrough: examples/doc/smq-led.md.
  */
+
 #include "SMQ.h"
+#ifdef SMQ_SEC
+#include "ExampleRng.h"
+#endif
 #define SMQ_DOMAIN "simplemq.com"
 #ifdef SMQ_SEC
 #define SMQ_PROTOCOL "https://"
@@ -191,6 +117,11 @@ static const char* simpleMqUrl=SMQ_URL; /* Default broker; host arguments can ov
 */
 #ifdef ENABLE_PROXY
 static Proxy proxy;
+/*
+ * Parse the host proxy option and construct the shared proxy descriptor. The
+ * copied option storage stays allocated because the descriptor refers to its
+ * strings. Invalid syntax terminates through printUsage().
+ */
 static void extractProxyArgs(const char* arg)
 {
    char* ptr = strdup(arg);
@@ -230,8 +161,11 @@ static void extractProxyArgs(const char* arg)
 }
 #else /* ENABLE_PROXY */
 #define extractProxyArgs(arg) printUsage()
-#endif  /* ENABLE_PROXY */
-
+#endif  /*
+ * Show the host broker/proxy options and stop after an invalid command line.
+ * This prevents an incomplete configuration from falling through to the
+ * connection loop.
+ */
 static void  printUsage(void)
 {
    printf("m2m-led [-bURL]");
@@ -244,6 +178,11 @@ static void  printUsage(void)
 
 
 
+/*
+ * Parse optional broker and proxy settings, initialize host networking and
+ * run the simulated device. A board supplies its own startup and LED
+ * callbacks instead of this host entry point.
+ */
 int main(int argc, char* argv[])
 {
    int i;
@@ -300,6 +239,11 @@ int main(int argc, char* argv[])
    See proxy.ch
 */
 #ifdef ENABLE_PROXY
+/*
+ * Attach the configured proxy descriptor to the SMQ client when a proxy was
+ * selected. Keep the descriptor and its strings alive for connection
+ * attempts.
+ */
 static void setProxy(SharkMQ* smq)
 {
    if(proxy.connect)
@@ -321,7 +265,10 @@ static void setProxy(SharkMQ* smq)
  **************************----------------------****************************
  ****************************************************************************/
 
-/* LED color type to string conversion. */
+/*
+ * Map a supported LED color to the text used in device-description JSON. The
+ * returned string is static storage and must not be freed.
+ */
 static const char*
 ledType2String(LedColor t)
 {
@@ -337,20 +284,11 @@ ledType2String(LedColor t)
 }
 
 
-/* Send the device capabilities as JSON to the browser. Note: we could
-   have used our JSON library for creating the JSON, but the library
-   adds additional code. We have opted to manually craft the JSON
-   instead of using the JSON library. This keeps the code size
-   down. Manually crafting JSON data is easy, parsing JSON is not
-   easy. However, we have no need for parsing JSON in this demo.
-
-   You can optionally rewrite this code and use the following JSON
-   library: https://realtimelogic.com/products/json/
-
-   When you manually craft JSON, it can be good to use a JSON lint
-   parser if you should get a parse error in the browser. The JSON
-   lint parser will give you much better error reporting:
-   http://jsonlint.com/ 
+/*
+ * Publish device metadata and current LED states so browsers can build their
+ * controls. Send to the supplied topic/subtopic and return the publish-flush
+ * status. Strings are inserted directly into JSON here; use JSON escaping for
+ * arbitrary device or LED names.
  */
 static int
 sendDevInfo(SharkMQ* smq, const char* ipaddr, U32 tid, U32 subtid)
@@ -425,19 +363,11 @@ sendDevInfo(SharkMQ* smq, const char* ipaddr, U32 tid, U32 subtid)
 }
 
 /*
-  Calculate SHA2(password + salt) and return value in out param sha2Digest
-
-  The online broker does not use authentication. This function simply
-  shows how one can create seeded hash based authentication. You can
-  use any type of hash algorithm as long as the same hash algorithm is
-  used on the server side.
-
-  See the online security documentation for details:
-  https://realtimelogic.com/ba/doc/?url=SMQ-Security.html
-
-  Nonce: Details: https://en.wikipedia.org/wiki/Cryptographic_nonce
-
-*/
+ * Write SHA-256(password || nonce) into sha2Digest using the nonce byte order
+ * shown below. This illustrates a broker-agreed challenge response; the
+ * supplied password is public demonstration data, not a provisioned device
+ * secret.
+ */
 void calculateSaltedPassword(U32 nonce, U8 sha2Digest[SHARKSSL_SHA256_HASH_LEN])
 {
    /* The device secret */
@@ -460,10 +390,10 @@ void calculateSaltedPassword(U32 nonce, U8 sha2Digest[SHARKSSL_SHA256_HASH_LEN])
 
 
 /*
-  The M2M-LED main function does not return unless the code cannot
-  connect to the broker or the connection should break. The return
-  value 0 means that the caller can attempt to reconnect by calling
-  this function again.
+ * Connect and register this device, obtain topic IDs, then exchange browser
+ * commands and local LED events. Zero lets the caller reconnect; a nonzero
+ * result stops its retry loop. Topic IDs belong to this broker session and
+ * are obtained again after reconnecting.
  */
 static int
 m2mled(SharkMQ* smq, SharkSslCon* scon,
@@ -549,16 +479,17 @@ m2mled(SharkMQ* smq, SharkSslCon* scon,
 #endif
    {
       setProgramStatus(ProgramStatus_CertificateNotTrustedError);
-      xprintf(("%cWARNING: certificate received from %s not trusted!\n",
+      xprintf(("%cRejected untrusted certificate from %s.\n",
                7,SMQ_DOMAIN));
+      return 1;
    }
 #endif
 
    /* Broker does not authenticate. See comment in calculateSaltedPassword. */
    calculateSaltedPassword(nonce, sha2Digest); /* Store pwd in sha2Digest */
 
-   /* Fetch the IP address sent by the broker. We use this for the
-    * text shown in the left pane tab in the browser's user interface.
+   /* Copy the broker-supplied IP address before CONNECT reuses smq->buf.
+    * The browser displays this copy in its device tab.
     */
    strncpy(ipaddr, (char*)smq->buf, 16);
    ipaddr[15]=0;
@@ -756,23 +687,36 @@ m2mled(SharkMQ* smq, SharkSslCon* scon,
 }
 
 
-/* Force cipher: TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256
-   TLS_ECDHE_ECDSA: See end of comment above for: sharkSslCAList (Ref-CA)
-   CHACHA20_POLY1305_SHA256: https://ieeexplore.ieee.org/document/7927078
+/* Select an enabled ECDHE-ECDSA cipher for the broker's RTL ECC certificate.
+   Providers without ChaCha20/Poly1305 use AES-GCM.
  */
-#if SHARKSSL_ENABLE_SELECT_CIPHERSUITE == 1
+#if SHARKSSL_ENABLE_SELECT_CIPHERSUITE == 1 && SHARKSSL_TLS_1_2
+/*
+ * Select an enabled ECDHE-ECDSA suite for the broker configuration:
+ * ChaCha20/Poly1305 when available, otherwise AES-GCM. Certificate-chain,
+ * hostname and enabled date checks are still required.
+ */
 static void
-setChaChaCipher(SharkSslCon* scon)
+setEccCipher(SharkSslCon* scon)
 {
-   if(scon)
+   if (scon)
       SharkSslCon_selectCiphersuite(
+#if SHARKSSL_USE_CHACHA20 && SHARKSSL_USE_POLY1305
          scon, TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256);
+#else
+         scon, TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256);
+#endif
 }
 #else
-#define setChaChaCipher(scon)
+#define setEccCipher(scon)
 #endif
 
 
+/*
+ * Initialize the device ID, TLS trust, SMQ workspace and optional proxy, then
+ * manage connection lifetimes. Release each failed connection before
+ * reconnecting so its TLS and socket state are not reused accidentally.
+ */
 void
 mainTask(SeCtx* ctx)
 {
@@ -785,6 +729,16 @@ mainTask(SeCtx* ctx)
 
    const char* smqUniqueId;
    int smqUniqueIdLen;
+
+#ifdef SMQ_SEC
+   /* Demonstration only. Replace with platform entropy in a product. */
+   if (sharkssl_exampleSeed())
+   {
+      xprintf(("Cannot initialize example RNG.\n"));
+      return;
+   }
+#endif
+
    smqUniqueIdLen = getUniqueId(&smqUniqueId);
    if(smqUniqueIdLen < 1)
    {
@@ -807,32 +761,10 @@ mainTask(SeCtx* ctx)
       );
 #endif
 
-   /* (Ref-CA)
-      The following construction force the server to authenticate itself by
-      using an Elliptic Curve Certificate.
-
-      CA_RTL_EC_256.pem is a Certificate Authority (CA) certificate
-      and we use this certificate to validate that we are in fact
-      connecting to simplemq.com and not someone pretending to
-      be this server.
-
-      The online server simplemq.com has two certificates installed:
-      one standard RSA certificate, which you can see if you navigate
-      to https://simplemq.com, and one Elliptic Curve Certificate
-      (ECC).
-
-      The online server is configured to favor the RSA certificate
-      which will be presented to the client unless the client tells
-      the server that it can only use ECC, at which point the server
-      is forced to send its ECC certificate to the client.
-
-      The following construction makes sure we only use ECC by either
-      using a SharkSSL library compiled with ECC support only (no RSA)
-      or by specifically setting a cipher using ECC.
-
-      See the following link for more information:
-      realtimelogic.com/ba/doc/en/C/shark/md_md_Certificate_Management.html
-      */
+   /* (Ref-CA) Trust the configured RTL ECC root. setEccCipher requests
+    * ECDSA server authentication; m2mled still checks the resulting
+    * chain, hostname and enabled date policy before connecting to SMQ.
+    */
    if(!SharkSsl_setCAListEx(&sharkSsl, sharkSSL_New_RTL_ECC_CA,
                           sizeof(sharkSSL_New_RTL_ECC_CA)))
    {
@@ -846,13 +778,8 @@ mainTask(SeCtx* ctx)
    SharkMQ_setCtx(&smq, ctx);  /* Required for bare-metal env. */
    setProxy(&smq); /* Implemented for host build (SOCKS5 or HTTP proxy) */
 
-   /* Demonstration seed only: a function address is predictable and does not
-    * provide cryptographic entropy. Before using this code in a product, replace
-    * this with proper RNG seeding from your platform's entropy source.
-    */
-   sharkssl_entropy((U32)(ptrdiff_t)mainTask);
    scon = SharkSsl_createCon(&sharkSsl);
-   setChaChaCipher(scon);
+   setEccCipher(scon);
    setProgramStatus(ProgramStatus_Starting);
    while(scon && ! m2mled(&smq, scon, smqUniqueId, smqUniqueIdLen) )
    {
@@ -860,7 +787,7 @@ mainTask(SeCtx* ctx)
       SharkMQ_disconnect(&smq);
       SharkSsl_terminateCon(&sharkSsl, scon);
       scon = SharkSsl_createCon(&sharkSsl);
-      setChaChaCipher(scon);
+      setEccCipher(scon);
       setProgramStatus(ProgramStatus_Restarting);
    }
    SharkMQ_destructor(&smq);

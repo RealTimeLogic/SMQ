@@ -20,9 +20,9 @@ https://realtimelogic.com/ba/doc/en/C/shark/group__BareMetal.html
 
 
 ------------------- Example 2: modified lwIP poll loop --------------------
-  static char stackbuf[512]; 
+  static char stackbuf[512];
   static SeCtx ctx; /* Context Manager (magic stack handler) */
-  SeCtx_constructor(&ctx, mainTask, stackbuf, sizeof(stackbuf)); 
+  SeCtx_constructor(&ctx, mainTask, stackbuf, sizeof(stackbuf));
   for(;;) {
      sys_check_timeouts(); /* 1: run lwIP events */
      SeCtx_run(&ctx); /* 2: run sequential code */

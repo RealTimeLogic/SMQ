@@ -149,8 +149,11 @@ void AssembleJSonArray::assemble(SMQ* smq, U8* msg, int size)
          JVal* v=pv.getFirstVal()->getArray(&err);
          assert(v); //We should have the start of the array
          do {
-            ExampleStructA a;
-            v->get(&err,"{sdf}", "str",&a.str, "i",&a.i, "d",&a.d);
+            // JVal returns a string pointer owned by the parsed tree.
+            const char* str;
+            S32 i;
+            double d;
+            v->get(&err,"{sdf}", "str",&str, "i",&i, "d",&d);
             // We are not using the data, we just make sure it's as expected.
             assert(err.noError());
          } while(NULL != (v = v->getNextElem()));
@@ -191,7 +194,7 @@ int main()
       printf("Cannot connect to broker, status: %d\n", smq.status);
       return 0;
    }
-   static const char uniquID[]={"publish: " __DATE__ __TIME__};
+   static const char uniquID[]={"subscribe: " __DATE__ __TIME__};
    if(smq.connect(uniquID, sizeof(uniquID),
                   0, 0, /* credentials */
                   0, 0 /* info */))

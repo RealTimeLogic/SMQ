@@ -10,16 +10,16 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: selib.h 6686 2026-10-29 23:59:57Z wini $
+ *   $Id: selib.h 7186 2026-12-14 19:18:18Z wini $
  *
  *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
- *   the software remain the property of Real Time Logic LLC.  This
+ *   the software remain the property of Real Time Logic LLC. This
  *   software may only be used in accordance with the terms and
  *   conditions stipulated in the corresponding license agreement under
- *   which the software has been supplied.  Any unauthorized use,
+ *   which the software has been supplied. Any unauthorized use,
  *   duplication, transmission, distribution, or disclosure of this
  *   software is expressly forbidden.
  *
@@ -31,7 +31,6 @@
  *
  *               https://realtimelogic.com
  ****************************************************************************
- *
  */
 
 #ifndef _selib_h
@@ -84,6 +83,13 @@ typedef int64_t            S64;
 
 #include "selibplat.h"
 
+/* Use the same clock as the SharkSSL host ports. A socket port can
+   override this mapping in selibplat.h. */
+#if defined(HOST_PLATFORM) && HOST_PLATFORM && !defined(baGetUnixTime)
+#include <time.h>
+#define baGetUnixTime() ((U32)time(0))
+#endif
+
 #ifndef SE_CTX
 #define SeCtx void
 #endif
@@ -126,25 +132,20 @@ typedef int64_t            S64;
 #endif
 
 #ifndef NO_BSD_SOCK
-/** The SOCKET object/handle is an 'int' when using a BSD compatible
-    TCP/IP stack. Non BSD compatible TCP IP stacks must set the macro
-    NO_BSD_SOCK and define the SOCKET object. See the header file
-    selib.h for details.
+/** The SOCKET object/handle defaults to 'int' when using a BSD compatible
+    TCP/IP stack. A platform may define a pointer-sized SOCKET before this
+    default. Non BSD compatible TCP IP stacks must set the macro NO_BSD_SOCK
+    and define the SOCKET object. See the header file selib.h for details.
 */
 #ifndef SOCKET
 #define SOCKET int
 #endif
 #endif
 
-#ifndef SE_CTX
-#define SeCtx void
-#endif
-
-#ifndef NO_BSD_SOCK
 #ifndef INVALID_SOCKET
 #define INVALID_SOCKET ((SOCKET)-1)
 #endif
-#endif
+
 #ifndef SOCKET_constructor
 #ifdef NO_BSD_SOCK
 #define SOCKET_constructor(o, ctx) ((void)(ctx), memset((o), 0, sizeof(SOCKET)))
@@ -157,6 +158,18 @@ typedef int64_t            S64;
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+#ifndef baGetUnixTime
+/** Application clock for ports without a baGetUnixTime mapping.
+    Supply this function when using a component that needs a clock.
+    \return U32; advancing time in seconds. Reading the clock must not
+    advance it. Supply UTC Unix time for certificate date checks.
+ */
+U32 baGetUnixTime(void);
+#endif
+
+/* Only the SharkSSL version emits TLS handshake traces. */
+#define se_disableTrace(disable) ((void)(disable))
 
 /** Initializes a SOCKET object connected to a remote host/address at
  * a given port.
@@ -172,7 +185,8 @@ extern "C" {
 int se_connect(SOCKET* sock, const char* address, U16 port);
 
 /** Initializes a SOCKET object bound to a local port, ready to accept
-    client connections.
+    client connections. Define SELIB_BIND_LOOPBACK=1 when compiling
+    selib.c to restrict the default BSD listener to IPv4 loopback.
  \return Zero on success.
    Error codes returned:
    \li \c -1 Cannot create socket: Fatal
@@ -217,6 +231,18 @@ int se_sockValid(SOCKET* sock);
  */
 S32 se_send(SOCKET* sock, const void* buf, U32 len);
 
+/** Sends all bytes on a blocking transport, continuing partial sends.
+    \param sock SOCKET *; required connected, caller-owned socket object.
+    \param buf const void *; borrowed input, required when len is nonzero.
+    \param len int; nonnegative byte count. Zero is a no-op.
+    \return int; len after complete sending, or -1 on invalid arguments or
+    transport failure. Zero progress, a negative socket result, or an invalid
+    send count closes the socket. Invalid arguments perform no I/O.
+    This helper does not wait/retry a would-block error. Use it only with the
+    blocking-send contract of the example socket ports.
+ */
+int se_sendAll(SOCKET* sock, const void* buf, int len);
+
 /** Waits for data sent by peer.
 
     \param sock the SOCKET object.
@@ -230,15 +256,24 @@ S32 se_recv(SOCKET* sock, void* buf, U32 len, U32 timeout);
 
 /* Macro function designed for IPv4
    sock: a pointer to SOCKET
-   buf: a buf large enough to hold 4 bytes
+   buf: storage for 4 bytes, unchanged on error
    status: int pointer: out value is negative on error and 4 (len) on success
 */
 #ifndef se_getSockName
-#define se_getSockName(sock, buf, status) do {                  \
-   struct sockaddr_in in; int size=sizeof(struct sockaddr_in);      \
+#ifdef SharkSSLPosix
+typedef socklen_t SeSockLen;
+#else
+typedef int SeSockLen;
+#endif
+#define se_getSockName(sock, buf, status) do {                      \
+   struct sockaddr_in in;                                          \
+   SeSockLen size = sizeof(in);                                    \
    *(status) = getsockname(*(sock), (struct sockaddr *)&in, &size); \
-   memcpy((buf), &in.sin_addr.s_addr, 4);                           \
-   if(*(status) == 0) *(status) = 4;                                \
+   if(*(status) == 0)                                               \
+   {                                                                \
+      memcpy((buf), &in.sin_addr.s_addr, 4);                        \
+      *(status) = 4;                                                \
+   }                                                                \
 } while(0)
 #endif
 

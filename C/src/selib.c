@@ -10,16 +10,16 @@
  ****************************************************************************
  *   PROGRAM MODULE
  *
- *   $Id: selib.c 6686 2026-10-29 23:59:57Z wini $
+ *   $Id: selib.c 7186 2026-12-14 19:18:18Z wini $
  *
  *   COPYRIGHT:  Real Time Logic LLC, 2014 - 2026
  *
  *   This software is copyrighted by and is the sole property of Real
  *   Time Logic LLC.  All rights, title, ownership, or other interests in
- *   the software remain the property of Real Time Logic LLC.  This
+ *   the software remain the property of Real Time Logic LLC. This
  *   software may only be used in accordance with the terms and
  *   conditions stipulated in the corresponding license agreement under
- *   which the software has been supplied.  Any unauthorized use,
+ *   which the software has been supplied. Any unauthorized use,
  *   duplication, transmission, distribution, or disclosure of this
  *   software is expressly forbidden.
  *
@@ -36,6 +36,26 @@
 #define SELIB_C
 
 #include "selib.h"
+
+int
+se_sendAll(SOCKET* sock, const void* buf, int len)
+{
+   const U8* ptr = (const U8*)buf;
+   int left = len;
+   if(len < 0 || (len && !buf)) return -1;
+   while(left)
+   {
+      S32 sent = se_send(sock, ptr, (U32)left);
+      if(sent <= 0 || sent > left)
+      {
+         se_close(sock);
+         return -1;
+      }
+      ptr += sent;
+      left -= sent;
+   }
+   return len;
+}
 
 #ifndef NO_BSD_SOCK
 
@@ -60,11 +80,11 @@ static int readtmo(SOCKET sock, U32 tmo)
 #else
    FD_SET(sock, &recSet);
 #endif
-#ifdef SharkSSLWindows
+   #ifdef SharkSSLWindows
    return select(0, &recSet, 0, 0, &tv) > 0 ? 0 : -1;
-#else
+   #else
    return select(sock+1, &recSet, 0, 0, &tv) > 0 ? 0 : -1;
-#endif
+   #endif
 }
 #endif
 
@@ -102,7 +122,11 @@ int se_bind(SOCKET* sock, U16 port)
    struct sockaddr_in  addr;
    addr.sin_family = AF_INET;
    addr.sin_port = htons(port);
+   #if (defined(SELIB_BIND_LOOPBACK) && SELIB_BIND_LOOPBACK)
+   addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+   #else
    addr.sin_addr.s_addr = INADDR_ANY;
+   #endif
    if((*sock = socket(AF_INET, SOCK_STREAM, 0)) == INVALID_SOCKET)
    {
       xprintf(("Socket error\n"));
@@ -145,7 +169,7 @@ int se_accept(SOCKET** listenSock, U32 timeout, SOCKET** outSock)
       if(readtmo(**listenSock,timeout))
          return 0;
    }
-   if( (**outSock=accept(**listenSock, 0, 0)) == INVALID_SOCKET )
+   if((**outSock=accept(**listenSock, 0, 0)) == INVALID_SOCKET)
       return -1;
    return 1;
 }
@@ -174,6 +198,8 @@ S32 se_send(SOCKET* sock, const void* buf, U32 len)
 S32 se_recv(SOCKET* sock, void* buf, U32 len, U32 timeout)
 {
    int recLen;
+   if(*sock == INVALID_SOCKET)
+      return -1;
    if(timeout != INFINITE_TMO)
    {
       if(readtmo(*sock,timeout))
@@ -194,6 +220,7 @@ S32 se_recv(SOCKET* sock, void* buf, U32 len, U32 timeout)
    return recLen;
 }
 #endif
+
 
 
 #endif /* NO_BSD_SOCK */

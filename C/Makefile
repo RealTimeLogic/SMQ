@@ -44,10 +44,10 @@ CFLAGS+=$(IFT)src $(IFT)examples
 VPATH=src:examples
 
 # Implicit rules for making .o files from .c files
-$(ODIR)/%$(O) : %.c
+$(ODIR)/%$(O) : %.c | $(ODIR)
 	$(CC) $(CFLAGS) $(OFT)$@ $<
 # Implicit rules for making .o files from .cpp files
-$(ODIR)/%$(O) : %.cpp
+$(ODIR)/%$(O) : %.cpp | $(ODIR)
 	$(CXX) $(CFLAGS) $(OFT)$@ $<
 
 SOURCE = selib.c SMQClient.c
@@ -65,9 +65,11 @@ examples: $(ODIR) LED-SMQ$(EXT)
 else
 # g++ available, proceed as normal
 
-ifneq ($(wildcard ../JSON/.*),)
+# Prefer the documented SMQ/JSON checkout, then a sibling of SMQ.
+JSON_ROOT ?= $(if $(wildcard ../JSON/inc/JEncoder.h),../JSON,../../JSON)
+ifneq ($(wildcard $(JSON_ROOT)/inc/JEncoder.h),)
 examples: $(ODIR) publish$(EXT) subscribe$(EXT) bulb$(EXT) LED-SMQ$(EXT)
-VPATH += ../JSON/src
+VPATH += $(JSON_ROOT)/src
 SOURCE += AllocatorIntf.c\
 	  BaAtoi.c\
 	  BufPrint.c\
@@ -75,10 +77,12 @@ SOURCE += AllocatorIntf.c\
 	  JEncoder.c\
 	  JParser.c\
 	  JVal.c
-CFLAGS += -I../JSON/inc -DUSE_JSON=1 -fno-exceptions
+CFLAGS += -I$(JSON_ROOT)/inc -DUSE_JSON=1 -fno-exceptions
 publish$(EXT): $(ODIR)/publish$(O) $(LIBNAME)
 	$(CC) $(LNKOFT)$@ $< -L. -lExampleLib $(EXTRALIBS)
 subscribe$(EXT): $(ODIR)/subscribe$(O) $(LIBNAME)
+	$(CC) $(LNKOFT)$@ $< -L. -lExampleLib $(EXTRALIBS)
+WeatherApp$(EXT): $(ODIR)/WeatherApp-Device$(O) $(LIBNAME)
 	$(CC) $(LNKOFT)$@ $< -L. -lExampleLib $(EXTRALIBS)
 else
 examples: $(ODIR) bulb$(EXT) LED-SMQ$(EXT)
@@ -88,7 +92,7 @@ endif
 endif
 
 $(ODIR):
-	mkdir $(ODIR)
+	mkdir -p $(ODIR)
 
 LED-SMQ$(EXT): $(ODIR)/LED-SMQ$(O) $(LIBNAME)
 	$(CC) $(LNKOFT)$@ $< -L. -lExampleLib $(EXTRALIBS)
@@ -101,5 +105,5 @@ $(LIBNAME):  $(SOURCE:%.c=$(ODIR)/%$(O))
 	$(RANLIB) $@
 
 clean:
-	rm -rf $(ODIR) $(LIBNAME) LED-SMQ$(EXT) bulb$(EXT) publish$(EXT) subscribe$(EXT)
+	rm -rf $(ODIR) $(LIBNAME) LED-SMQ$(EXT) bulb$(EXT) publish$(EXT) subscribe$(EXT) WeatherApp$(EXT)
 

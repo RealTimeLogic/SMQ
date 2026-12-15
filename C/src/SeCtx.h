@@ -39,10 +39,9 @@
 /** @defgroup SeCtx Context Manager
     @ingroup BareMetal
 
-    The SeCtx library makes it possible to use sequential functions in
-    an event driven system such as a bare metal (non RTOS) system. It
-    does so by implementing a method for saving and restoring the
-    stack by using the standard C library functions setjmp/longjmp.
+    SeCtx lets you write sequential code for an event-driven system,
+    including a bare-metal device without an RTOS. It saves and restores the
+    stack with the standard C functions setjmp and longjmp.
 
     \if SharkSslDoc
     See [Bare Metal Systems](@ref BareMetal) for an introduction.
@@ -103,7 +102,7 @@ typedef struct SeCtx
 #ifdef DYNAMIC_SE_CTX
 void SeCtx_constructor(SeCtx* o,SeCtxTask t);
 /** Release the stack buffer owned by a dynamic context.
- * \param o SeCtx *; required initialized context that is no longer running
+ * \param o Required initialized context that is no longer running
  * or scheduled. The context storage itself remains caller-owned.
  */
 void SeCtx_destructor(SeCtx* o);
@@ -113,14 +112,14 @@ void SeCtx_destructor(SeCtx* o);
 /** Create a Context Manager instance.
     \param o uninitialized data of size sizeof(SeCtx).
     \param t the task/thread to call
-    \param buf buffer used for storing the stack when switching from
-    sequential mode to event driven mode.
+    \param buf Buffer that holds the stack when control returns to the event
+    loop.
     \param bufLen buffer length.
     \sa SeCtx_panic
  */
 void SeCtx_constructor(SeCtx* o, SeCtxTask t, void* buf, int bufLen);
 /** No operation for a context using a caller-supplied static stack buffer.
- * \param o SeCtx *; initialized context. Retire it from the scheduler before
+ * \param o Initialized context. Retire it from the scheduler before
  * releasing its caller-owned storage. With DYNAMIC_SE_CTX, this name is a
  * function that releases the dynamically allocated stack buffer.
  */
@@ -131,9 +130,10 @@ void SeCtx_save(SeCtx* o);
 
 void SeCtx_restore(SeCtx* o);
 
-/** Function you must implement. This function is called if the buffer
-    provided in SeCtx_constructor is too small.
-    @param o Context whose stack buffer could not be allocated or is too small; NULL for a dynamic stack request exceeding 40 KiB.
+/** Implement this callback to handle stack allocation failures or a buffer
+    that is too small.
+    @param o The affected context, or NULL for a dynamic stack request over
+    40 KiB.
     @param size Required stack-save size in bytes.
  */
 void SeCtx_panic(SeCtx* o, U32 size);

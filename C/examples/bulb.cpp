@@ -155,7 +155,6 @@ static void bulb()
    pubSwitchOnOff(smq,bulbOn,setTid,0);
    for(;;)
    {
-      U8* msg;
       /* Wait for the next message */
       int len =  smq.getMessage(&msg);
       if(len < 0) /* We received a control message or an error code */
